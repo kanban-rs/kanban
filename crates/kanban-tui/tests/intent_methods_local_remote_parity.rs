@@ -238,8 +238,6 @@ macro_rules! delete_cards_tests {
                         "card {id} should be gone after delete_cards"
                     );
                 }
-                // The columns and board themselves must be untouched — only the
-                // named cards may be removed, never collateral.
                 assert!(backend.get_column(col_a.id).unwrap().is_some());
                 assert!(backend.get_board(board.id).unwrap().is_some());
             }
@@ -253,9 +251,6 @@ macro_rules! delete_cards_tests {
                 ctx.delete_cards(vec![card_a1.id, card_a2.id, card_b1.id])
                     .unwrap();
 
-                // One action, one undo step — undo restores the whole deleted
-                // set together, proving the batch was captured as a single unit
-                // rather than N independent ones.
                 let undone = ctx.undo().unwrap();
                 assert!(undone.is_some(), "a single undo must restore the batch");
                 let backend = ctx.backend();
@@ -326,8 +321,6 @@ macro_rules! swap_column_positions_tests {
                     "B (was 1) should now hold A's former position"
                 );
 
-                // The cards' own positions and column membership must be untouched
-                // — only the two columns' ordering changed.
                 let a1_pos_after = backend.get_card(card_a1.id).unwrap().unwrap().position;
                 let b1_pos_after = backend.get_card(card_b1.id).unwrap().unwrap().position;
                 assert_eq!(a1_pos_after, a1_pos_before);
@@ -401,10 +394,6 @@ macro_rules! archive_cards_compaction_tests {
                     seed_graph(&mut ctx).await;
                 let backend = ctx.backend();
 
-                // col_a holds card_a1 (pos 0) and card_a2 (pos 1). Archiving only
-                // card_a1 used to leave card_a2 at position 1 with a hole at 0.
-                // `archive_cards` now folds the compaction step into the same
-                // batch, so card_a2 must land at position 0.
                 ctx.archive_cards(vec![card_a1.id]).unwrap();
 
                 let card_a2_after = backend.get_card(card_a2.id).unwrap().unwrap();
@@ -449,14 +438,6 @@ archive_cards_compaction_tests!(archive_compaction_sqlite, open_sqlite_ctx());
 
 #[tokio::test]
 async fn test_archive_cards_remote_issues_only_the_batch_wire_call_no_compaction_side_calls() {
-    // KAN-1821 design: the `CompactColumnPositions` step is local-only and
-    // deliberately absent from `RemoteWrites` — a remote backend computes its
-    // own next position robustly to gaps, so the repack has no wire form. The
-    // remote branch of `archive_cards_impl` must therefore issue exactly one
-    // batch call and nothing else. `archive_cards` routes through
-    // `KanbanBackend::remote_batch_writes()` (the dedicated batch surface), so
-    // this must exercise that surface, not the single-entity `RemoteWrites`
-    // surface `remote_backend` wires up.
     let mock = Arc::new(RecordingRemoteWrites::new());
     let backend: Arc<dyn KanbanBackend> = kanban_service::test_helpers::remote_batch_backend(
         Arc::clone(&mock) as Arc<dyn RemoteWrites>,
