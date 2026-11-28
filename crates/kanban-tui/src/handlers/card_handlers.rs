@@ -1170,8 +1170,6 @@ mod create_card_factory_tests {
         assert_eq!(card.created_at, card.updated_at);
     }
 
-    // --- KAN-1814: create-card over a REMOTE (HTTP-shaped) backend ---------
-
     use kanban_domain::{
         Board, BoardUpdate, Card, CardStatus, CardUpdate, Column, ColumnUpdate, Invalidation,
         KanbanResult, NewBoard, NewCard, NewColumn,
@@ -1222,8 +1220,6 @@ mod create_card_factory_tests {
             card.id = id;
             Ok((card, Invalidation::All))
         }
-        // The create-card handler only ever calls `create_card` (and `update_card`
-        // on auto-complete); the rest are unreachable for this test.
         fn create_board(
             &self,
             _id: Option<uuid::Uuid>,
@@ -1278,10 +1274,6 @@ mod create_card_factory_tests {
         let remote_rw: Arc<dyn RemoteWrites> = recording.clone();
         let mut app =
             App::test_with_backend(kanban_service::test_helpers::remote_backend(remote_rw));
-
-        // `remote_backend` wraps an in-memory local store; seed the board +
-        // column there (not via the diverting create_* methods) so the TUI can
-        // select a concrete existing column.
         let board = Board::new("Board", Some("KAN"));
         let board_id = board.id;
         let column = Column::new(board_id, "TODO", 0);
@@ -1325,8 +1317,6 @@ mod create_card_factory_tests {
         let board = Board::new("Board", Some("KAN"));
         let board_id = board.id;
         let mut column = Column::new(board_id, "Complete", 0);
-        // A `Done` default status makes this the board's completion column, which
-        // is exactly what flips `should_auto_complete_new_card` on.
         column.default_status = Some(CardStatus::Done);
         app.ctx.data_store().upsert_board(board).unwrap();
         app.ctx.data_store().upsert_column(column).unwrap();
@@ -1354,7 +1344,6 @@ mod create_card_factory_tests {
             "the follow-up update sets status Done"
         );
         drop(updates);
-        // The local store must still hold nothing: both calls went over the wire.
         assert_eq!(app.ctx.data_store().list_all_cards().unwrap().len(), 0);
     }
 
@@ -1396,7 +1385,6 @@ mod create_card_factory_tests {
         app.selection.active_board_id = Some(board_id);
         refresh(&mut app);
 
-        // Prime the create-card picker for this board and park on the sprint.
         let stored_sprint = app.ctx.data_store().list_all_sprints().unwrap();
         assert_eq!(
             stored_sprint.len(),
@@ -1545,8 +1533,6 @@ mod create_card_factory_tests {
         app.input.clear();
         refresh(&mut app);
 
-        // Another service-level allocation from the same namespace must not
-        // repeat the identifier the TUI card was just given.
         app.ctx
             .create_card(board_id, column_id, "Seed 3".into(), Default::default())
             .unwrap();

@@ -57,11 +57,6 @@ impl App {
     /// real server.
     #[doc(hidden)]
     pub fn test_with_backend(backend: std::sync::Arc<dyn kanban_service::KanbanBackend>) -> Self {
-        // Leaving configuration_location unset here would make
-        // effective_configuration_location fall back to the real
-        // $HOME/.config/kanban/config.toml (or KANBAN_CONFIG), which lets a
-        // test that edits config and moves to its own location delete or
-        // overwrite that real file as a side effect.
         let app_config = kanban_core::AppConfig {
             configuration_location: Some(Self::test_default_configuration_location()),
             ..Default::default()
