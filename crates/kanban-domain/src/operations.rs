@@ -46,6 +46,32 @@ pub trait KanbanOperations {
     fn update_column(&mut self, id: Uuid, updates: ColumnUpdate) -> KanbanResult<Column>;
     fn delete_column(&mut self, id: Uuid) -> KanbanResult<()>;
     fn reorder_column(&mut self, id: Uuid, new_position: i32) -> KanbanResult<Column>;
+    /// Swap two columns' positions (each takes on the other's caller-supplied
+    /// current position). Local: one undo entry. Remote: two `update_column`
+    /// wire calls, in argument order; not atomic.
+    fn swap_column_positions(
+        &mut self,
+        first: Uuid,
+        second: Uuid,
+        first_position: i32,
+        second_position: i32,
+    ) -> KanbanResult<(Column, Column)> {
+        let second_after = self.update_column(
+            second,
+            ColumnUpdate {
+                position: Some(first_position),
+                ..Default::default()
+            },
+        )?;
+        let first_after = self.update_column(
+            first,
+            ColumnUpdate {
+                position: Some(second_position),
+                ..Default::default()
+            },
+        )?;
+        Ok((first_after, second_after))
+    }
 
     // Card operations
     fn create_card(
@@ -94,7 +120,18 @@ pub trait KanbanOperations {
     fn get_card_git_checkout(&self, id: Uuid) -> KanbanResult<String>;
 
     // Multi-card operations
+    /// Archive a set of cards together as one undo unit (local) / one
+    /// `RemoteBatchOutcome` (remote).
     fn archive_cards(&mut self, ids: Vec<Uuid>) -> KanbanResult<usize>;
+    /// Permanently delete a set of cards.
+    fn delete_cards(&mut self, ids: Vec<Uuid>) -> KanbanResult<usize> {
+        let mut deleted = 0;
+        for id in &ids {
+            self.delete_card(*id)?;
+            deleted += 1;
+        }
+        Ok(deleted)
+    }
     fn move_cards(&mut self, ids: Vec<Uuid>, column_id: Uuid) -> KanbanResult<usize>;
     /// Apply per-card updates as a single undo unit. For each entry, the service
     /// layer auto-syncs the status ↔ completion-column invariant:
