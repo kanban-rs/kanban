@@ -26,13 +26,6 @@ impl App {
                     if self.model.archived_card_ids().contains(&card_id) {
                         continue;
                     }
-                    // Skip silently (no banner) when the card's live record isn't
-                    // loaded: we can't verify its column membership, and the
-                    // service layer's own archive path recomputes every
-                    // affected column internally, so there's no reason to
-                    // force-load it here just to derive a list the service will
-                    // re-derive. This is also the pre-existing "degrade
-                    // silently" contract the not-loaded-tier tests pin.
                     if self.model.card_by_id_state(card_id).is_loaded() {
                         archive_cards.push(card_id);
                     }
@@ -49,15 +42,6 @@ impl App {
         let had_archives = !archive_cards.is_empty();
         let had_deletes = !delete_cards.is_empty();
 
-        // Archive (+ the position repack) and permanent delete now both go
-        // through the service layer's intent methods, which already do the
-        // right thing per backend: locally they fold the repack into one undo
-        // entry (preserving the single-`u`-press-undoes-everything behavior this
-        // call site was hand-rolling), and over a remote backend they issue the
-        // proper archive/delete wire calls with no local-only repack step.
-        // Kept as two separate `ctx.*` calls so archiving and permanently
-        // deleting stay two distinct undo entries even when both complete in
-        // the same tick.
         let archived_ok = if had_archives {
             let archive_cards = archive_cards;
             match self.ctx.archive_cards(archive_cards) {

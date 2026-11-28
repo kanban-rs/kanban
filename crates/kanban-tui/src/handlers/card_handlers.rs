@@ -485,34 +485,9 @@ impl App {
                 let card_id = uuid::Uuid::new_v4();
                 let title = self.input.as_str().to_string();
 
-                // The number is allocated from the prefix row INSIDE the
-                // batch's transaction (`execute_with`), not read from the
-                // legacy `board.card_counter` beforehand, so it draws from
-                // the same counter every other create path uses and still
-                // lands in one undo unit with the optional auto-complete.
                 let default_card_prefix =
                     self.app_config.effective_default_card_prefix().to_string();
 
-                // KAN-1814: creating a card into an EXISTING column on a REMOTE
-                // (HTTP-shaped) backend. The single-transaction path below is
-                // local-only — `KanbanContext::execute`/`require_local_only`
-                // returns `Unsupported` the moment `remote_writes()` is `Some`
-                // — so route that case through the diverting service method
-                // `create_card_from_spec`, which issues `RemoteWrites::create_card`
-                // over the wire. Auto-complete (folded into one atomic batch by
-                // the local path) becomes a follow-up `update_card_impl` ->
-                // `RemoteWrites::update_card` against the id the create
-                // returned. The server-side create mints its own
-                // `card_number`/`position`, so the TUI passes neither — and
-                // neither may a non-default priority/due-date/points/labels
-                // (the create-card dialog does not expose them on a remote
-                // path yet), or the server would silently keep its defaults.
-                // The create-a-new-default-column case
-                // (`new_column_cmd = Some`) and local backends keep the path
-                // below (see KAN-1815). When the column ALREADY holds cards the
-                // remote create is skipped in favour of the local path's
-                // position (appended past the known cards), which the local
-                // path below still rejects over remote — KAN-1815.
                 if self.ctx.backend().remote_writes().is_some()
                     && new_column_cmd.is_none()
                     && position == 0

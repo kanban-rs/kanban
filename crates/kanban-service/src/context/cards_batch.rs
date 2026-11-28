@@ -184,17 +184,8 @@ impl KanbanContext {
             return Err(KanbanError::unsupported("archive_cards"));
         }
         use kanban_domain::commands::{ArchiveCards, CompactColumnPositions};
-        let before = self.backend.list_archived_cards()?.len();
         let command = Command::Card(CardCommand::Archive(ArchiveCards { ids: ids.clone() }));
-        // Only compact columns that actually LOSE a live card from this
-        // operation. `get_card` is deliberately unfiltered (archived cards stay
-        // in the `cards` table behind a marker and are reachable by id), so we
-        // can't tell live from archived on the returned `Card` itself — the
-        // live/archived distinction is a list-level marker, not a field on
-        // `Card`. Check membership in the current archived-marker set instead:
-        // an id that's already there is a no-op for this call's purposes and
-        // must not trigger a compaction of its column (spurious repacking of
-        // unrelated live cards in that column).
+        let before = self.backend.list_archived_cards()?.len();
         let already_archived_ids: std::collections::HashSet<_> = self
             .backend
             .list_archived_cards()?

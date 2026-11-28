@@ -516,15 +516,6 @@ impl App {
         let board_name = self.input.as_str().to_string();
 
         if self.ctx.backend().remote_writes().is_some() {
-            // Remote backend: the single local batch used below is a local-only
-            // command-log primitive, so divert to the existing, remote-safe
-            // per-entity creation path (one `create_board`, then one
-            // `create_column` per default template column, each already remote-
-            // capable). Undo across these is N+1 separate steps (vs. the single
-            // local batch entry) — an accepted, documented tradeoff for the
-            // remote path, since a cross-entity remote "create board + its
-            // columns" atomicity guarantee does not exist in the wire protocol
-            // yet.
             match self.create_board_over_remote(&board_name) {
                 Ok(board_id) => {
                     tracing::info!("Created board: {} (id: {})", board_name, board_id);
