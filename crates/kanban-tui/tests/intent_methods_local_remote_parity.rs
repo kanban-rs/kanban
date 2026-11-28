@@ -4,14 +4,6 @@
 //! runs `CompactColumnPositions` for each affected column as part of the same
 //! undoable batch, the step that previously had to be hand-rolled by the TUI in
 //! `animation_tick`).
-//!
-//! Every test runs twice against real, persisting local backends (JSON and
-//! SQLite — the same pattern `kanban-service/tests/move_cards.rs` uses) and
-//! once against a remote-shaped backend (`kanban_service::test_helpers::remote_backend`
-//! over a `RecordingRemoteWrites` mock that records, in order, the exact wire
-//! calls it receives). For each flow we assert the whole entity graph (board,
-//! columns, cards) is present/absent as expected, not just the root object
-//! the operation names, per this repo's mandatory full-graph per-backend rule.
 use kanban_backend::{RemoteBatchWrites, RemoteWrites};
 use kanban_domain::{
     Board, Card, Column, Invalidation, KanbanOperations, NewBoard, NewColumn, UndoOperations,
@@ -23,11 +15,6 @@ use kanban_service::{AppConfig, KanbanBackend, KanbanContext};
 use std::sync::Arc;
 use tempfile::tempdir;
 use uuid::Uuid;
-
-// ------------------------------------------------------------------
-// Recording RemoteWrites mock: records which wire calls were made, in order.
-// ------------------------------------------------------------------
-
 #[derive(Default)]
 struct RecordingRemoteWrites {
     calls: Arc<std::sync::Mutex<Vec<String>>>,
@@ -158,13 +145,6 @@ impl RemoteBatchWrites for RecordingRemoteWrites {
         unimplemented!("update_cards not needed by the flows under test")
     }
 }
-
-// ------------------------------------------------------------------
-// Local-backend helpers (JSON + SQLite, real persistence), mirroring the
-// `open_json_ctx`/`open_sqlite_ctx` pattern established in
-// `kanban-service/tests/move_cards.rs`.
-// ------------------------------------------------------------------
-
 macro_rules! local_contexts {
     () => {
         async fn open_json_ctx() -> (KanbanContext, tempfile::TempDir) {
@@ -211,11 +191,6 @@ async fn seed_graph(ctx: &mut KanbanContext) -> (Board, Column, Column, Card, Ca
         .unwrap();
     (board, col_a, col_b, card_a1, card_a2, card_b1)
 }
-
-// ------------------------------------------------------------------
-// delete_cards
-// ------------------------------------------------------------------
-
 macro_rules! delete_cards_tests {
     ($mod_name:ident, $open_ctx:expr) => {
         mod $mod_name {
@@ -289,11 +264,6 @@ async fn test_delete_cards_remote_issues_one_wire_call_per_card_in_order() {
         "each card must map to exactly one remote `delete_card` wire call"
     );
 }
-
-// ------------------------------------------------------------------
-// swap_column_positions
-// ------------------------------------------------------------------
-
 macro_rules! swap_column_positions_tests {
     ($mod_name:ident, $open_ctx:expr) => {
         mod $mod_name {
@@ -376,12 +346,6 @@ async fn test_swap_column_positions_remote_issues_two_update_column_calls_in_arg
         "one update_column wire call per column, in argument order"
     );
 }
-
-// ------------------------------------------------------------------
-// archive_cards: the local branch now compacts each affected column as part
-// of the same undoable batch
-// ------------------------------------------------------------------
-
 macro_rules! archive_cards_compaction_tests {
     ($mod_name:ident, $open_ctx:expr) => {
         mod $mod_name {

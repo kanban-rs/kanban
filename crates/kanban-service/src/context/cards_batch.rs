@@ -101,10 +101,6 @@ impl KanbanContext {
             .ok_or_else(|| KanbanError::not_found("Column", column_id))?;
 
         if let Some(limit) = column.wip_limit {
-            // `moving_set.len()` is the post-dedup mover count — `compute_move_positions`
-            // emits one `MoveCard` per unique id, so the pre-check must use the same
-            // count to avoid a false `WipLimitExceeded` when the caller passes
-            // duplicates that would actually fit under the limit.
             let moving_set: HashSet<Uuid> = ids.iter().copied().collect();
             let non_moving = existing
                 .iter()
@@ -165,16 +161,9 @@ impl KanbanContext {
         )
     }
 
-    /// Archive a set of cards. Local: the archive plus a `CompactColumnPositions`
-    /// repack of every affected column as a single batch — one undo entry,
-    /// matching the behavior applications (e.g. the TUI) previously had to
-    /// hand-roll by composing the archive command with per-column compact
-    /// commands themselves. The compact step is local-store bookkeeping only:
-    /// it has no semantic effect beyond making the remaining cards' `position`
-    /// values contiguous, and there is deliberately no `RemoteWrites` equivalent
-    /// for it (a remote backend computes its own next position robustly to gaps,
-    /// so it never needs the repack to function). Remote: one `archive_cards`
-    /// batch-wire call.
+    /// Archive a set of cards. Local: the archive plus `CompactColumnPositions`
+    /// repack of each affected column as one undo entry. Remote: one
+    /// `archive_cards` batch-wire call.
     pub fn archive_cards_impl(&mut self, ids: Vec<Uuid>) -> KanbanResult<(usize, Invalidation)> {
         if let Some(rw) = self.backend.remote_batch_writes() {
             let (outcome, invalidation) = rw.archive_cards(&ids)?;
@@ -212,10 +201,7 @@ impl KanbanContext {
     }
 
     /// Permanently delete a set of cards. Local: one undo entry.
-    /// Remote: a sequence of per-card `delete_card` wire calls — there is no
-    /// batched wire form for this (the `RemoteWrites` trait exposes only the
-    /// single-card `delete_card`, deliberately), so partial failure is possible;
-    /// same caveat as every other multi-step remote write in this crate.
+    /// Remote: a sequence of per-card `delete_card` wire calls.
     pub fn delete_cards_impl(&mut self, ids: Vec<Uuid>) -> KanbanResult<(usize, Invalidation)> {
         use kanban_domain::card_lifecycle::dedup_preserving_order;
         if let Some(rw) = self.backend.remote_writes() {
@@ -294,15 +280,8 @@ impl KanbanContext {
 
         let count = updates.len();
         let mut batch: Vec<Command> = Vec::with_capacity(count * 3);
-        // Track per-column position offsets within this batch so chained moves
-        // into the same target column don't all collapse onto the same
-        // position. Both branches below read the target column's count once
-        // per call against the pre-batch state.
         let mut position_offsets: HashMap<Uuid, i32> = HashMap::new();
 
-        // At most one chained move and one chained status update per card, in
-        // that order — the move (if any) must land the card in its target
-        // column before a completion-column status flip is applied to it.
         #[derive(Default)]
         struct Chained {
             mov: Option<(Uuid, i32)>,
@@ -322,13 +301,6 @@ impl KanbanContext {
                     }
                 }
                 (_, Some(new_col)) => {
-                    // A genuine column change must go through MoveCard, the same
-                    // as move_card/move_cards — that's what enforces the target
-                    // column's WIP limit and syncs card.board_id to the target
-                    // column's board on a cross-board move. Skipped when the
-                    // "new" column is actually the card's current one (e.g. a
-                    // PUT-replace that resubmits every field) — that's not a
-                    // move, so column_id/position/board_id must stay as-is.
                     let already_in_column = self
                         .backend
                         .get_card(card_id)?

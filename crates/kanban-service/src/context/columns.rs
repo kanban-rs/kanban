@@ -32,9 +32,6 @@ impl KanbanContext {
         let now = Utc::now();
         let position = self.backend.list_columns_by_board(spec.board_id)?.len() as i32;
         let column = Column::create(spec, id, position, now)?;
-        // Dispatch the single-column create through the import command so the
-        // full factory-built column (including `wip_limit`) is persisted
-        // atomically; the inverse is a `DeleteColumn` of this id.
         let cmd = Command::Board(BoardCommand::Import(ImportEntities {
             columns: vec![column],
             ..Default::default()
@@ -72,10 +69,6 @@ impl KanbanContext {
                 inv,
             ));
         }
-        // FK (replace arm): the owning board must exist before we dispatch the
-        // update, guarded via the canonical helper (KAN-248). The replace path
-        // does not move a column across boards, but a board can be deleted
-        // between reads, so the guard stays.
         self.require_board(spec.board_id)?;
         let (column, inv) =
             self.update_column_impl(id, replace_update_from_spec(spec, position))?;
@@ -94,9 +87,6 @@ impl KanbanContext {
         name: String,
         position: Option<i32>,
     ) -> KanbanResult<(Column, Invalidation)> {
-        // Explicit `position` callers (TUI/contract helpers seed columns at a
-        // chosen index) keep the legacy command path; the `None` append case
-        // routes through the rich spec funnel so it gains FK + id-uniqueness.
         match position {
             Some(position) => {
                 use kanban_domain::commands::CreateColumn;
@@ -177,13 +167,9 @@ impl KanbanContext {
         self.update_column_impl(id, updates)
     }
 
-    /// Swap two columns' `position` values (each column takes on the other's
-    /// caller-supplied current position, `first_position`/`second_position`).
-    /// Local: both updates run as one batch — one undo entry — the same
-    /// composition the TUI used to hand-roll with
-    /// `execute_commands_batch(vec![cmd1, cmd2])`. Remote: two `update_column`
-    /// wire calls, in argument order; not atomic, the usual multi-step remote
-    /// caveat applies.
+    /// Swap two columns' positions (each takes on the other's caller-supplied
+    /// position). Local: one undo entry. Remote: two `update_column` wire
+    /// calls, in argument order.
     pub fn swap_column_positions_impl(
         &mut self,
         first: Uuid,
