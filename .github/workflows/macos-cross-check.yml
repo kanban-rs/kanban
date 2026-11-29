@@ -22,25 +22,15 @@ concurrency:
 jobs:
   build-aarch64-darwin:
     name: Build for aarch64-darwin
-    # matches the nixpkgs CI host (Apple Silicon) for aarch64-darwin
+    # arm64 host, matching the nixpkgs CI host for aarch64-darwin
     timeout-minutes: 60
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Nix
-        uses: cachix/install-nix-action@v27
-        with:
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-          install-options: "--daemon" # --no-daemon is rejected on macOS; the nixbld* DS cleanup below is how we dodge its failure
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-
       - name: Clean stale Nix DS records
-        shell: bash
         run: |
           set +e
-          # reused runners keep nixbld* DS records from a prior job, which make the installer's `dscl -create` fail (DS Error -14135)
           for scope in Groups Users; do
             sudo dscl . -paginate -read "/$scope" \
               | awk -F/ -v s="$scope" '$0 ~ "/" s "\/" {print $NF}' \
@@ -51,8 +41,14 @@ jobs:
           done
           sudo dscl . -delete "/Groups/com.apple.access_nix" 2>/dev/null || true
 
+      - name: Set up Nix
+        uses: cachix/install-nix-action@v27
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
       - name: Build kanban for aarch64-darwin
-        shell: bash
         run: |
           set -o pipefail
           nix build \
@@ -62,7 +58,6 @@ jobs:
 
       - name: Smoke-test the binary
         if: success()
-        shell: bash
         run: |
           BIN=$(ls result/bin/kanban)
           echo "Binary: $BIN"
