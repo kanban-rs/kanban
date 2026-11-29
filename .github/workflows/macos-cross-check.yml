@@ -34,7 +34,15 @@ concurrency:
 jobs:
   build-aarch64-darwin:
     name: Build for aarch64-darwin
-    runs-on: macos-14 # M1, aarch64 — matches the nixpkgs CI target
+    # macos-14 is the Intel (x86_64) GitHub-hosted macOS runner — universally
+    # available on the free tier. macOS x64 can build aarch64-darwin by
+    # cross-compiling (rustc produces the darwin arm64 target; the build
+    # hooks for the objc2/core-graphics chain run on the macOS host, which is
+    # all nix requires). The M-series macOS runners (macos-14-arm64) are
+    # gated behind a paid runner allocation and error with
+    # "configuration 'macos-14-arm64-us-default' is not supported",
+    # so we deliberately stay on Intel.
+    runs-on: macos-14
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
