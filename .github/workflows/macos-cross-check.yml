@@ -4,11 +4,17 @@ name: macOS Cross-Check
 # via our own default.nix + flake.nix). This job exists to surface the
 # exact failure without needing to wait on the nixpkgs-review bot.
 #
-# The reason this runs on a macos-14 runner and not on ubuntu-latest:
-# kanban-tui pulls in `arboard` (clipboard) whose macOS path needs
-# the *target* darwin toolchain to run build scripts on the *target*
-# platform. Linux containers cannot do this — `nix build` will refuse
-# the derivation with "platform mismatch".
+# Runner choice:
+#   We use macos-15-intel (the Intel x86_64 runner — confirmed present in
+#   the org's label list). macOS x86_64 can build aarch64-darwin by
+#   cross-compiling: rustc emits the darwin arm64 target and the
+#   build scripts for the objc2/core-graphics chain run on the macOS
+#   host, which is all nix requires (the "must run on target platform"
+#   rule is about *platform* = darwin, not *host arch* = aarch64).
+#   A linux host can't do this (platform mismatch), and this org has no
+#   M-series hosted runners (macos-14-arm64 is rejected as "configuration
+#   not supported"), so Intel macOS is the only hosted macOS label that
+#   reliably works here.
 
 on:
   workflow_dispatch: {}
@@ -34,15 +40,7 @@ concurrency:
 jobs:
   build-aarch64-darwin:
     name: Build for aarch64-darwin
-    # macos-14 is the Intel (x86_64) GitHub-hosted macOS runner — universally
-    # available on the free tier. macOS x64 can build aarch64-darwin by
-    # cross-compiling (rustc produces the darwin arm64 target; the build
-    # hooks for the objc2/core-graphics chain run on the macOS host, which is
-    # all nix requires). The M-series macOS runners (macos-14-arm64) are
-    # gated behind a paid runner allocation and error with
-    # "configuration 'macos-14-arm64-us-default' is not supported",
-    # so we deliberately stay on Intel.
-    runs-on: macos-14
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
