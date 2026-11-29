@@ -49,6 +49,13 @@ jobs:
         uses: cachix/install-nix-action@v27
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          # Reused Intel macOS runners keep a stale `nixbld*` Directory
+          # Services record from a prior install; the default multi-user
+          # `--daemon --daemon-user-count 8` install tries to recreate the
+          # group via `dscl` and hits `DS Error -14135 (eDSRecordAlreadyExists)`.
+          # A single-user (no-daemon) install skips that `dscl` call entirely
+          # and is all we need for `nix build`.
+          install_options: "--no-daemon"
           extra_nix_config: |
             experimental-features = nix-command flakes
 
