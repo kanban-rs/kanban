@@ -13,7 +13,7 @@ on:
       - "flake.nix"
       - "shell.nix"
       - "crates/**"
-      - ".github/ci/nixpkgs-kanban-0131-flake.nix"
+      - ".github/ci/nixpkgs-kanban-0131/**"
       - ".github/workflows/macos-cross-check.yml"
 
 concurrency:
@@ -57,14 +57,14 @@ jobs:
         # nixpkgs' rustPlatform + sqlite, nixpkgs' rust, nixpkgs' buildRustPackage.
         # This is what reproduces the *reported* failure — not building our
         # repo's own flake, which is a different toolchain + different inputs.
-        # Canonical form: `nix build <flake-file>#<attr>`, which we already
-        # know works (the repo's own flake built green earlier this way).
+        # nix 2.31.0 requires the flake path to be a *directory* containing
+        # flake.nix, not a single file.
         run: |
           set -o pipefail
           nix build \
             --show-trace \
             --print-build-logs \
-            .github/ci/nixpkgs-kanban-0131-flake.nix#packages.aarch64-darwin.default
+            .github/ci/nixpkgs-kanban-0131#packages.aarch64-darwin.default
 
       - name: Smoke-test the binary
         if: success()

@@ -26,7 +26,7 @@ function directly with nixpkgs' `rustPlatform` + `sqlite` is the reproduction
 that isolates the failure.
 
 ## How
-- `.github/ci/nixpkgs-kanban-0131-flake.nix`: a small flake with one input
+- `.github/ci/nixpkgs-kanban-0131/flake.nix`: a small flake with one input
   (`github:NixOS/nixpkgs`) and one package
   (`packages."aarch64-darwin".default`) that is nixpkgs' `pkgs.kanban`
   `overrideAttrs` to 0.13.1.
@@ -38,7 +38,7 @@ that isolates the failure.
   3. `cachix/install-nix-action@v27` with `install_url` overridden to **nix 2.31.0**
      — the 2.22.1 pinned by v27 trips `dscl -14135 (eDSRecordAlreadyExists)`
      (upstream defect, NixOS/nix#12140; 2.31.0 adds a `dscl_create()` retry).
-  4. `nix build .github/ci/nixpkgs-kanban-0131-flake.nix#packages.aarch64-darwin.default`.
+  4. `nix build .github/ci/nixpkgs-kanban-0131/flake.nix#packages.aarch64-darwin.default`.
   5. Smoke-test `result/bin/kanban` if the build succeeded.
 
 ## Expected
