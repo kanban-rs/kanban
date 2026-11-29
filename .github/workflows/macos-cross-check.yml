@@ -1,27 +1,9 @@
 name: macOS Cross-Check
 
-# Mirrors the nixpkgs aarch64-darwin CI job (kanban is built in nixpkgs
-# via our own default.nix + flake.nix). This job exists to surface the
-# exact failure without needing to wait on the nixpkgs-review bot.
-#
-# Runner choice:
-#   We use macos-15-intel (the Intel x86_64 runner — confirmed present in
-#   the org's label list). macOS x86_64 can build aarch64-darwin by
-#   cross-compiling: rustc emits the darwin arm64 target and the
-#   build scripts for the objc2/core-graphics chain run on the macOS
-#   host, which is all nix requires (the "must run on target platform"
-#   rule is about *platform* = darwin, not *host arch* = aarch64).
-#   A linux host can't do this (platform mismatch), and this org has no
-#   M-series hosted runners (macos-14-arm64 is rejected as "configuration
-#   not supported"), so Intel macOS is the only hosted macOS label that
-#   reliably works here.
+# Reproduce the nixpkgs aarch64-darwin build failure from this repo.
 
 on:
   workflow_dispatch: {}
-  # Only run on PRs that touch files that affect the nixpkgs build.
-  # (The nixpkgs auto-update PR uses the `auto-update/kanban` branch,
-  # which we can't trigger from this repo — those PRs are opened against
-  # NixOS/nixpkgs, not here.)
   pull_request:
     branches: [ develop, master ]
     paths:
@@ -40,13 +22,9 @@ concurrency:
 jobs:
   build-aarch64-darwin:
     name: Build for aarch64-darwin
-    # `macos-latest` is the M-series (arm64) runner — the *correct* host for
-    # this build: nixpkgs CI runs its `aarch64-darwin` jobs on Apple Silicon
-    # hardware, so an arm64 macos host reproduces the failure with the same
-    # target, same toolchain path, and no cross-compile. It also sidesteps
-    # the stale-Directory-Services state we hit on the reused Intel runner.
-    runs-on: macos-latest
+    # matches the nixpkgs CI host (Apple Silicon) for aarch64-darwin
     timeout-minutes: 60
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -54,42 +32,24 @@ jobs:
         uses: cachix/install-nix-action@v27
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          install-options: "--daemon" # --no-daemon is rejected on macOS; the nixbld* DS cleanup below is how we dodge its failure
           extra_nix_config: |
             experimental-features = nix-command flakes
-        # We must not pass install_options here: Nix 2.22.x explicitly rejects
-        # `--no-daemon` on macOS (`--no-daemon installs are no-longer
-        # supported on Darwin/macOS!`), so the action's default
-        # `--daemon --daemon-user-count 8` is the only supported mode.
 
-      - name: Clean stale Nix DS records (reused runner)
-        # Reused GitHub-hosted macOS runners keep the Nix build-identity
-        # Directory Services records (the `nixbld` group plus the
-        # `_nixbld1`..`_nixbld8` users it installs) from a prior job. The
-        # Nix 2.22.x installer then runs `dscl . -create` on already-existing
-        # records and bails with `DS Error -14135
-        # (eDSRecordAlreadyExists)` before the build step ever runs.
-        # List and delete every `nixbld` / `_nixbld*` group + user with
-        # passwordless sudo (runners run in the `admin` group) so the
-        # installer's `dscl -create` succeeds on a fresh install.
-        # (`--no-daemon` is NOT a valid install option on macOS, so this
-        # cleanup is the supported way to get a clean multi-user install.)
+      - name: Clean stale Nix DS records
         shell: bash
         run: |
           set +e
-          sudo dscl . -paginate -read /Groups | awk -F/ '/Groups\//{print $NF}' \
-            | grep -E '^(_?nixbld[0-9]*|nixbld)$' \
-            | while read -r n; do
-                echo "deleting group $n"
-                sudo dscl . -delete "/Groups/$n" 2>/dev/null || true
-              done
-          sudo dscl . -paginate -read /Users | awk -F/ '/Users\//{print $NF}' \
-            | grep -E '^_?nixbld[0-9]*$' \
-            | while read -r n; do
-                echo "deleting user $n"
-                sudo dscl . -delete "/Users/$n" 2>/dev/null || true
-              done
+          # reused runners keep nixbld* DS records from a prior job, which make the installer's `dscl -create` fail (DS Error -14135)
+          for scope in Groups Users; do
+            sudo dscl . -paginate -read "/$scope" \
+              | awk -F/ -v s="$scope" '$0 ~ "/" s "\/" {print $NF}' \
+              | grep -E '^_?nixbld[0-9]*$' \
+              | while read -r n; do
+                  sudo dscl . -delete "/$scope/$n" 2>/dev/null || true
+                done
+          done
           sudo dscl . -delete "/Groups/com.apple.access_nix" 2>/dev/null || true
-          echo "stale Nix DS records removed (or were already clean)"
 
       - name: Build kanban for aarch64-darwin
         shell: bash
