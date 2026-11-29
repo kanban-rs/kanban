@@ -13,6 +13,7 @@ on:
       - "flake.nix"
       - "shell.nix"
       - "crates/**"
+      - ".github/ci/nixpkgs-kanban-0131-flake.nix"
       - ".github/workflows/macos-cross-check.yml"
 
 concurrency:
@@ -50,13 +51,20 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      - name: Build kanban for aarch64-darwin
+      - name: Build nixpkgs kanban 0.13.1 for aarch64-darwin
+        # Build the EXACT nixpkgs kanban 0.13.1 attribute (the nixpkgs
+        # auto-update PR #594918 that is red on aarch64-darwin), nixpkgs-side:
+        # nixpkgs' rustPlatform + sqlite, nixpkgs' rust, nixpkgs' buildRustPackage.
+        # This is what reproduces the *reported* failure — not building our
+        # repo's own flake, which is a different toolchain + different inputs.
+        # Canonical form: `nix build <flake-file>#<attr>`, which we already
+        # know works (the repo's own flake built green earlier this way).
         run: |
           set -o pipefail
           nix build \
             --show-trace \
             --print-build-logs \
-            '.#packages.aarch64-darwin.default'
+            .github/ci/nixpkgs-kanban-0131-flake.nix#packages.aarch64-darwin.default
 
       - name: Smoke-test the binary
         if: success()
