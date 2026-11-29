@@ -49,15 +49,30 @@ jobs:
         uses: cachix/install-nix-action@v27
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-          # Reused Intel macOS runners keep a stale `nixbld*` Directory
-          # Services record from a prior install; the default multi-user
-          # `--daemon --daemon-user-count 8` install tries to recreate the
-          # group via `dscl` and hits `DS Error -14135 (eDSRecordAlreadyExists)`.
-          # A single-user (no-daemon) install skips that `dscl` call entirely
-          # and is all we need for `nix build`.
-          install_options: "--no-daemon"
           extra_nix_config: |
             experimental-features = nix-command flakes
+        # We must not pass install_options here: Nix 2.22.x explicitly rejects
+        # `--no-daemon` on macOS (`--no-daemon installs are no-longer
+        # supported on Darwin/macOS!`), so the action's default
+        # `--daemon --daemon-user-count 8` is the only supported mode.
+
+      - name: Clean stale Nix DS records (reused Intel runner)
+        # Reused `macos-15-intel` runners keep the `nixbld*` Directory
+        # Services group records from a prior job. The Nix installer then
+        # calls `dscl . -create /Groups/nixbld0` and fails with
+        # `DS Error -14135 (eDSRecordAlreadyExists)` before the build runs.
+        # Drop the stale records with sudo so the installer's `dscl -create`
+        # succeeds on a fresh install. GitHub-hosted runners run as a user in
+        # the `admin` group and get passwordless sudo.
+        shell: bash
+        run: |
+          set +e
+          for n in nixbld0 nixbld1 nixbld2 nixbld3 nixbld4 nixbld5 nixbld6 nixbld7; do
+            sudo dscl . -delete "/Groups/$n" 2>/dev/null || true
+          done
+          sudo dscl . -delete "/Groups/com.apple.access_nix" 2>/dev/null || true
+          sudo dscl . -delete "/Users/nixbld0" 2>/dev/null || true
+          echo "stale Nix DS records removed (or already clean)"
 
       - name: Build kanban for aarch64-darwin
         shell: bash
