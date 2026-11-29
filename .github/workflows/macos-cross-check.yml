@@ -23,8 +23,13 @@ concurrency:
 jobs:
   build-aarch64-darwin:
     name: Build for aarch64-darwin
-    # arm64 host, matching the nixpkgs CI host for aarch64-darwin
-    timeout-minutes: 60
+    # arm64 host, matching the nixpkgs CI host for aarch64-darwin.
+    # 120 min: the nixpkgs 0.13.1 build is a full dependency-tree compile
+    # (arboard/objc2/cocoa/framework build scripts + libsqlite3-sys + the
+    # whole workspace) and a 60-min job timed out on the 4-core macos-latest
+    # box mid-compile. nixpkgs CI's aarch64-darwin box is likely larger; the
+    # job must have room to finish.
+    timeout-minutes: 120
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
