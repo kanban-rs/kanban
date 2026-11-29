@@ -1,0 +1,66 @@
+name: macOS Cross-Check
+
+# Mirrors the nixpkgs aarch64-darwin CI job (kanban is built in nixpkgs
+# via our own default.nix + flake.nix). This job exists to surface the
+# exact failure without needing to wait on the nixpkgs-review bot.
+#
+# The reason this runs on a macos-14 runner and not on ubuntu-latest:
+# kanban-tui pulls in `arboard` (clipboard) whose macOS path needs
+# the *target* darwin toolchain to run build scripts on the *target*
+# platform. Linux containers cannot do this — `nix build` will refuse
+# the derivation with "platform mismatch".
+
+on:
+  workflow_dispatch: {}
+  # Only run on PRs that touch files that affect the nixpkgs build.
+  # (The nixpkgs auto-update PR uses the `auto-update/kanban` branch,
+  # which we can't trigger from this repo — those PRs are opened against
+  # NixOS/nixpkgs, not here.)
+  pull_request:
+    branches: [ develop, master ]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "default.nix"
+      - "flake.nix"
+      - "shell.nix"
+      - "crates/**"
+      - ".github/workflows/macos-cross-check.yml"
+
+concurrency:
+  group: macos-cross-check-${{ github.ref }}-${{ github.event.pull_request.number || 'push' }}
+  cancel-in-progress: true
+
+jobs:
+  build-aarch64-darwin:
+    name: Build for aarch64-darwin
+    runs-on: macos-14 # M1, aarch64 — matches the nixpkgs CI target
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Nix
+        uses: cachix/install-nix-action@v27
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build kanban for aarch64-darwin
+        shell: bash
+        run: |
+          set -o pipefail
+          nix build \
+            --show-trace \
+            --print-build-logs \
+            '.#packages.aarch64-darwin.default'
+
+      - name: Smoke-test the binary
+        if: success()
+        shell: bash
+        run: |
+          BIN=$(ls result/bin/kanban)
+          echo "Binary: $BIN"
+          file "$BIN"
+          "$BIN" --version || true
+          "$BIN" --help | head -5 || true
