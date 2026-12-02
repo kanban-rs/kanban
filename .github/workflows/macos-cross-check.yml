@@ -24,11 +24,12 @@ jobs:
   build-aarch64-darwin:
     name: Build for aarch64-darwin
     # arm64 host, matching the nixpkgs CI host for aarch64-darwin.
-    # 120 min: the nixpkgs 0.13.1 build is a full dependency-tree compile
-    # (arboard/objc2/cocoa/framework build scripts + libsqlite3-sys + the
-    # whole workspace) and a 60-min job timed out on the 4-core macos-latest
-    # box mid-compile. nixpkgs CI's aarch64-darwin box is likely larger; the
-    # job must have room to finish.
+    # 120 min headroom: the green run (46319824406) finished in 39 min on the
+    # same macos-latest box, of which ~35 min was `checkPhase` (nixpkgs' kanban
+    # derivation has doCheck on, so it runs the test suite). `checkPhase` is
+    # slow and flaky on a loaded runner (the 2h run hung on `mockall` for
+    # ~1h47m after buildPhase). 120 min is headroom for that flakiness, not a
+    # "bigger box" requirement.
     timeout-minutes: 120
     runs-on: macos-latest
     steps:
