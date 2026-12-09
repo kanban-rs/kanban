@@ -1,0 +1,82 @@
+name: macOS Cross-Check
+
+# Reproduce the nixpkgs aarch64-darwin build failure from this repo.
+
+on:
+  workflow_dispatch: {}
+  pull_request:
+    branches: [ develop, master ]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "default.nix"
+      - "flake.nix"
+      - "shell.nix"
+      - "crates/**"
+      - ".github/ci/nixpkgs-kanban-0131/**"
+      - ".github/workflows/macos-cross-check.yml"
+
+concurrency:
+  group: macos-cross-check-${{ github.ref }}-${{ github.event.pull_request.number || 'push' }}
+  cancel-in-progress: true
+
+jobs:
+  build-aarch64-darwin:
+    name: Build for aarch64-darwin
+    # arm64 host, matching the nixpkgs CI host for aarch64-darwin.
+    # 120 min headroom: the green run (46319824406) finished in 39 min on the
+    # same macos-latest box, of which ~35 min was `checkPhase` (nixpkgs' kanban
+    # derivation has doCheck on, so it runs the test suite). `checkPhase` is
+    # slow and flaky on a loaded runner (the 2h run hung on `mockall` for
+    # ~1h47m after buildPhase). 120 min is headroom for that flakiness, not a
+    # "bigger box" requirement.
+    timeout-minutes: 120
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clean stale Nix DS records
+        run: |
+          set +e
+          for scope in Groups Users; do
+            sudo dscl . -paginate -read "/$scope" \
+              | awk -F/ -v s="$scope" '$0 ~ "/" s "\/" {print $NF}' \
+              | grep -E '^_?nixbld[0-9]*$' \
+              | while read -r n; do
+                  sudo dscl . -delete "/$scope/$n" 2>/dev/null || true
+                done
+          done
+          sudo dscl . -delete "/Groups/com.apple.access_nix" 2>/dev/null || true
+
+      - name: Set up Nix
+        uses: cachix/install-nix-action@v27
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          # v27 pins nix-2.22.1, whose darwin installer trips `dscl -14135 (eDSRecordAlreadyExists)`; 2.31.0 has a dscl retry (#12140)
+          install_url: "https://releases.nixos.org/nix/nix-2.31.0/install"
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build nixpkgs kanban 0.13.1 for aarch64-darwin
+        # Build the EXACT nixpkgs kanban 0.13.1 attribute (the nixpkgs
+        # auto-update PR #594918 that is red on aarch64-darwin), nixpkgs-side:
+        # nixpkgs' rustPlatform + sqlite, nixpkgs' rust, nixpkgs' buildRustPackage.
+        # This is what reproduces the *reported* failure — not building our
+        # repo's own flake, which is a different toolchain + different inputs.
+        # nix 2.31.0 requires the flake path to be a *directory* containing
+        # flake.nix, not a single file.
+        run: |
+          set -o pipefail
+          nix build \
+            --show-trace \
+            --print-build-logs \
+            .github/ci/nixpkgs-kanban-0131#packages.aarch64-darwin.default
+
+      - name: Smoke-test the binary
+        if: success()
+        run: |
+          BIN=$(ls result/bin/kanban)
+          echo "Binary: $BIN"
+          file "$BIN"
+          "$BIN" --version || true
+          "$BIN" --help | head -5 || true
