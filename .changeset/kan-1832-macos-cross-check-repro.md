@@ -1,5 +1,5 @@
 ---
-"kanban": patch
+bump: patch
 ---
 
 # KAN-1832 — ci: add a Darwin job that reproduces the nixpkgs `aarch64-darwin` build of kanban 0.13.1 (PR #594918)
