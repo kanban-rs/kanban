@@ -32,9 +32,6 @@ impl KanbanContext {
         let now = Utc::now();
         let position = self.backend.list_columns_by_board(spec.board_id)?.len() as i32;
         let column = Column::create(spec, id, position, now)?;
-        // Dispatch the single-column create through the import command so the
-        // full factory-built column (including `wip_limit`) is persisted
-        // atomically; the inverse is a `DeleteColumn` of this id.
         let cmd = Command::Board(BoardCommand::Import(ImportEntities {
             columns: vec![column],
             ..Default::default()
@@ -72,10 +69,6 @@ impl KanbanContext {
                 inv,
             ));
         }
-        // FK (replace arm): the owning board must exist before we dispatch the
-        // update, guarded via the canonical helper (KAN-248). The replace path
-        // does not move a column across boards, but a board can be deleted
-        // between reads, so the guard stays.
         self.require_board(spec.board_id)?;
         let (column, inv) =
             self.update_column_impl(id, replace_update_from_spec(spec, position))?;
@@ -94,9 +87,6 @@ impl KanbanContext {
         name: String,
         position: Option<i32>,
     ) -> KanbanResult<(Column, Invalidation)> {
-        // Explicit `position` callers (TUI/contract helpers seed columns at a
-        // chosen index) keep the legacy command path; the `None` append case
-        // routes through the rich spec funnel so it gains FK + id-uniqueness.
         match position {
             Some(position) => {
                 use kanban_domain::commands::CreateColumn;
@@ -175,6 +165,69 @@ impl KanbanContext {
             default_status: None,
         };
         self.update_column_impl(id, updates)
+    }
+
+    /// Swap two columns' positions (each takes on the other's caller-supplied
+    /// position). Local: one undo entry. Remote: two `update_column` wire
+    /// calls, in argument order.
+    pub fn swap_column_positions_impl(
+        &mut self,
+        first: Uuid,
+        second: Uuid,
+        first_position: i32,
+        second_position: i32,
+    ) -> KanbanResult<(Column, Column, Invalidation)> {
+        if let Some(rw) = self.backend.remote_writes() {
+            let first_updates = ColumnUpdate {
+                position: Some(second_position),
+                ..Default::default()
+            };
+            let second_updates = ColumnUpdate {
+                position: Some(first_position),
+                ..Default::default()
+            };
+            let (first_after, inv1) = rw.update_column(first, &first_updates)?;
+            let (second_after, inv2) = rw.update_column(second, &second_updates)?;
+            let invalidation = merge_invalidation(inv1, inv2);
+            return Ok((first_after, second_after, invalidation));
+        }
+        let cmd1 = Command::Column(ColumnCommand::Update(
+            kanban_domain::commands::UpdateColumn {
+                column_id: first,
+                updates: ColumnUpdate {
+                    position: Some(second_position),
+                    ..Default::default()
+                },
+            },
+        ));
+        let cmd2 = Command::Column(ColumnCommand::Update(
+            kanban_domain::commands::UpdateColumn {
+                column_id: second,
+                updates: ColumnUpdate {
+                    position: Some(first_position),
+                    ..Default::default()
+                },
+            },
+        ));
+        let invalidation = self.execute(vec![cmd1, cmd2])?;
+        let first_after = self
+            .get_column_impl(first)?
+            .ok_or_else(|| KanbanError::not_found("Column", first))?;
+        let second_after = self
+            .get_column_impl(second)?
+            .ok_or_else(|| KanbanError::not_found("Column", second))?;
+        Ok((first_after, second_after, invalidation))
+    }
+}
+
+fn merge_invalidation(a: Invalidation, b: Invalidation) -> Invalidation {
+    match (a, b) {
+        (Invalidation::Entities(x), Invalidation::Entities(y)) => {
+            let mut merged = x;
+            merged.merge(y);
+            Invalidation::Entities(merged)
+        }
+        _ => Invalidation::All,
     }
 }
 
