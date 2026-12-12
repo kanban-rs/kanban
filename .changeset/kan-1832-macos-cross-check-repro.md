@@ -5,10 +5,13 @@ bump: patch
 # KAN-1832 — ci: add a Darwin job that reproduces the nixpkgs `aarch64-darwin` build of kanban 0.13.1 (PR #594918)
 
 ## What
-`macos-cross-check.yml` builds **nixpkgs' `pkgs.kanban`** (0.9.0 in nixpkgs master),
-`overrideAttrs` to the 0.13.1 values from the nixpkgs auto-update PR #594918
-(version, `src.hash`, `cargoHash`), for `aarch64-darwin`. This is the **exact**
-attribute nixpkgs CI is red on — same function (nixpkgs'
+`macos-cross-check.yml` builds **nixpkgs' `pkgs.kanban`** (0.9.0 in nixpkgs master)
+re-implemented with the 0.13.1 values from the nixpkgs auto-update PR #594918
+(version, `src.hash`, `cargoHash`) inline in the same `buildRustPackage` call,
+for `aarch64-darwin`. (`overrideAttrs` is not usable here: nixpkgs' `package.nix`
+sets `env.GIT_COMMIT_HASH = finalAttrs.src.rev`, and under `overrideAttrs` that
+src is a lazy thunk, which nixpkgs' `make-derivation` asserts against.) This is
+the **exact** attribute nixpkgs CI is red on — same function (nixpkgs'
 `rustPlatform.buildRustPackage`), same inputs (nixpkgs' `rustPlatform`/`sqlite`/
 `pkg-config`), same target, nixpkgs-side.
 
@@ -28,8 +31,8 @@ that isolates the failure.
 ## How
 - `.github/ci/nixpkgs-kanban-0131/flake.nix`: a small flake with one input
   (`github:NixOS/nixpkgs`) and one package
-  (`packages."aarch64-darwin".default`) that is nixpkgs' `pkgs.kanban`
-  `overrideAttrs` to 0.13.1.
+  (`packages."aarch64-darwin".default`) that re-implements nixpkgs' `pkgs.kanban`
+  `buildRustPackage` call with the 0.13.1 version/src/cargoHash inline.
 - `.github/workflows/macos-cross-check.yml`: the `macos-cross-check` job, run on
   `macos-latest` (arm64 — present on this free org, and the correct host for
   `aarch64-darwin`, no cross-compile). Steps:
@@ -38,7 +41,8 @@ that isolates the failure.
   3. `cachix/install-nix-action@v27` with `install_url` overridden to **nix 2.31.0**
      — the 2.22.1 pinned by v27 trips `dscl -14135 (eDSRecordAlreadyExists)`
      (upstream defect, NixOS/nix#12140; 2.31.0 adds a `dscl_create()` retry).
-  4. `nix build .github/ci/nixpkgs-kanban-0131/flake.nix#packages.aarch64-darwin.default`.
+  4. `nix build .github/ci/nixpkgs-kanban-0131#packages.aarch64-darwin.default`
+     (directory ref — nix 2.31.0 rejects a single-file flake).
   5. Smoke-test `result/bin/kanban` if the build succeeded.
 
 ## Expected
