@@ -4,15 +4,14 @@ name: macOS Cross-Check
 
 on:
   workflow_dispatch: {}
+  schedule:
+    - cron: "0 6 * * 1"
   pull_request:
     branches: [ develop, master ]
+    # The build fetches the pinned v0.13.1 tarball and nixpkgs' own toolchain,
+    # so it is insensitive to this repo's source; only the job definition and
+    # nixpkgs drift (caught by the weekly schedule) can change its outcome.
     paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "default.nix"
-      - "flake.nix"
-      - "shell.nix"
-      - "crates/**"
       - ".github/ci/nixpkgs-kanban-0131/**"
       - ".github/workflows/macos-cross-check.yml"
 
@@ -78,5 +77,5 @@ jobs:
           BIN=$(ls result/bin/kanban)
           echo "Binary: $BIN"
           file "$BIN"
-          "$BIN" --version || true
+          "$BIN" --version
           "$BIN" --help | head -5 || true
