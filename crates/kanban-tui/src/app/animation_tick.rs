@@ -43,7 +43,6 @@ impl App {
         let had_deletes = !delete_cards.is_empty();
 
         let archived_ok = if had_archives {
-            let archive_cards = archive_cards;
             match self.ctx.archive_cards(archive_cards) {
                 Err(e) => {
                     tracing::error!("Failed to archive cards: {}", e);
@@ -57,7 +56,6 @@ impl App {
         };
 
         let deleted_ok = if had_deletes {
-            let delete_cards = delete_cards;
             match self.ctx.delete_cards(delete_cards) {
                 Err(e) => {
                     tracing::error!("Failed to delete cards: {}", e);
