@@ -117,9 +117,9 @@ impl KeybindingProvider for CardDetailProvider {
             ),
             Keybinding::new(
                 "d",
-                "delete",
-                "Delete this task",
-                KeybindingAction::DeleteCard,
+                "archive",
+                "Archive this card",
+                KeybindingAction::ArchiveCard,
             ),
             Keybinding::new(
                 "y",
