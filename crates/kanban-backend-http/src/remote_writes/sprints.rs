@@ -61,7 +61,7 @@ impl HttpBackend {
                 .await?;
             let sprint = self.committed_sprint(&resp.entity).await;
             Ok((sprint, Invalidation::from(&resp.invalidation)))
-        })
+        })?
     }
 
     pub(crate) fn rw_update_sprint(
@@ -76,15 +76,16 @@ impl HttpBackend {
                 .await?;
             let sprint = self.committed_sprint(&resp.entity).await;
             Ok((sprint, Invalidation::from(&resp.invalidation)))
-        })
+        })?
     }
 
     pub(crate) fn rw_delete_sprint(&self, id: Uuid) -> KanbanResult<Invalidation> {
-        let resp: DeleteResponse = self.block_on(self.send_json_mutation::<(), DeleteResponse>(
-            Method::DELETE,
-            &format!("/v1/sprints/{id}"),
-            None,
-        ))?;
+        let resp: DeleteResponse =
+            self.block_on(self.send_json_mutation::<(), DeleteResponse>(
+                Method::DELETE,
+                &format!("/v1/sprints/{id}"),
+                None,
+            ))??;
         Ok(Invalidation::from(&resp.invalidation))
     }
 
@@ -104,7 +105,7 @@ impl HttpBackend {
                 .await?;
             let sprint = self.committed_sprint(&resp.entity).await;
             Ok((sprint, Invalidation::from(&resp.invalidation)))
-        })
+        })?
     }
 
     pub(crate) fn rw_complete_sprint(&self, id: Uuid) -> KanbanResult<(Sprint, Invalidation)> {
@@ -118,7 +119,7 @@ impl HttpBackend {
                 .await?;
             let sprint = self.committed_sprint(&resp.entity).await;
             Ok((sprint, Invalidation::from(&resp.invalidation)))
-        })
+        })?
     }
 
     pub(crate) fn rw_cancel_sprint(&self, id: Uuid) -> KanbanResult<(Sprint, Invalidation)> {
@@ -132,7 +133,7 @@ impl HttpBackend {
                 .await?;
             let sprint = self.committed_sprint(&resp.entity).await;
             Ok((sprint, Invalidation::from(&resp.invalidation)))
-        })
+        })?
     }
 
     pub(crate) fn rw_carry_over_sprint_cards(
@@ -141,11 +142,12 @@ impl HttpBackend {
         to_sprint_id: Uuid,
     ) -> KanbanResult<(usize, Invalidation)> {
         let req = CarryOverRequest { to_sprint_id };
-        let resp: MutationResponse<CarryOverResponse> = self.block_on(self.send_json_mutation(
-            Method::POST,
-            &format!("/v1/sprints/{from_sprint_id}/carry-over"),
-            Some(&req),
-        ))?;
+        let resp: MutationResponse<CarryOverResponse> =
+            self.block_on(self.send_json_mutation(
+                Method::POST,
+                &format!("/v1/sprints/{from_sprint_id}/carry-over"),
+                Some(&req),
+            ))??;
         Ok((resp.entity.moved, Invalidation::from(&resp.invalidation)))
     }
 }

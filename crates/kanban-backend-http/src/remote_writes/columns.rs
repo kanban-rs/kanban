@@ -16,7 +16,7 @@ impl HttpBackend {
     ) -> KanbanResult<(Column, Invalidation)> {
         let (path, req) = create_column_request(board_id, spec);
         let resp: MutationResponse<ColumnResponse> =
-            self.block_on(self.send_json_mutation(Method::POST, &path, Some(&req)))?;
+            self.block_on(self.send_json_mutation(Method::POST, &path, Some(&req)))??;
         Ok((
             column_from_response(&resp.entity),
             Invalidation::from(&resp.invalidation),
@@ -33,7 +33,7 @@ impl HttpBackend {
             Method::PATCH,
             &format!("/v1/columns/{id}"),
             Some(&req),
-        ))?;
+        ))??;
         Ok((
             column_from_response(&resp.entity),
             Invalidation::from(&resp.invalidation),
@@ -41,11 +41,12 @@ impl HttpBackend {
     }
 
     pub(crate) fn rw_delete_column(&self, id: Uuid) -> KanbanResult<Invalidation> {
-        let resp: DeleteResponse = self.block_on(self.send_json_mutation::<(), DeleteResponse>(
-            Method::DELETE,
-            &format!("/v1/columns/{id}"),
-            None,
-        ))?;
+        let resp: DeleteResponse =
+            self.block_on(self.send_json_mutation::<(), DeleteResponse>(
+                Method::DELETE,
+                &format!("/v1/columns/{id}"),
+                None,
+            ))??;
         Ok(Invalidation::from(&resp.invalidation))
     }
 }

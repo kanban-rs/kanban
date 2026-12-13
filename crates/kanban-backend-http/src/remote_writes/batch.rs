@@ -20,7 +20,7 @@ impl HttpBackend {
             Method::POST,
             "/v1/cards/batch/archive",
             Some(&req),
-        ))?;
+        ))??;
         Ok((
             outcome_from_response(&resp),
             Invalidation::from(&resp.invalidation),
@@ -40,7 +40,7 @@ impl HttpBackend {
             Method::POST,
             "/v1/cards/batch/move",
             Some(&req),
-        ))?;
+        ))??;
         Ok((
             outcome_from_response(&resp),
             Invalidation::from(&resp.invalidation),
@@ -60,7 +60,7 @@ impl HttpBackend {
             Method::POST,
             "/v1/cards/batch/assign-sprint",
             Some(&req),
-        ))?;
+        ))??;
         Ok((
             outcome_from_response(&resp),
             Invalidation::from(&resp.invalidation),
@@ -76,7 +76,7 @@ impl HttpBackend {
             Method::POST,
             "/v1/cards/batch/update",
             Some(&req),
-        ))?;
+        ))??;
         Ok((
             outcome_from_response(&resp),
             Invalidation::from(&resp.invalidation),

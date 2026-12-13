@@ -16,7 +16,7 @@ impl HttpBackend {
     ) -> KanbanResult<(Board, Invalidation)> {
         let req = create_board_request(id, spec);
         let resp: MutationResponse<BoardResponse> =
-            self.block_on(self.send_json_mutation(Method::POST, "/v1/boards", Some(&req)))?;
+            self.block_on(self.send_json_mutation(Method::POST, "/v1/boards", Some(&req)))??;
         Ok((
             board_from_response(&resp.entity),
             Invalidation::from(&resp.invalidation),
@@ -33,7 +33,7 @@ impl HttpBackend {
             Method::PATCH,
             &format!("/v1/boards/{id}"),
             Some(&req),
-        ))?;
+        ))??;
         Ok((
             board_from_response(&resp.entity),
             Invalidation::from(&resp.invalidation),
@@ -41,11 +41,12 @@ impl HttpBackend {
     }
 
     pub(crate) fn rw_delete_board(&self, id: Uuid) -> KanbanResult<Invalidation> {
-        let resp: DeleteResponse = self.block_on(self.send_json_mutation::<(), DeleteResponse>(
-            Method::DELETE,
-            &format!("/v1/boards/{id}"),
-            None,
-        ))?;
+        let resp: DeleteResponse =
+            self.block_on(self.send_json_mutation::<(), DeleteResponse>(
+                Method::DELETE,
+                &format!("/v1/boards/{id}"),
+                None,
+            ))??;
         Ok(Invalidation::from(&resp.invalidation))
     }
 
@@ -56,7 +57,7 @@ impl HttpBackend {
                 &format!("/v1/boards/{id}/archive"),
                 None,
             ),
-        )?;
+        )??;
         Ok(Invalidation::from(&resp.invalidation))
     }
 
@@ -67,7 +68,7 @@ impl HttpBackend {
                 &format!("/v1/boards/{id}/restore"),
                 None,
             ),
-        )?;
+        )??;
         Ok(Invalidation::from(&resp.invalidation))
     }
 }
