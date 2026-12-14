@@ -26,6 +26,7 @@ serde_json.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 tracing.workspace = true
+futures-util.workspace = true
 
 [dev-dependencies]
 kanban-server = { path = "../kanban-server", features = ["test-helpers"] }

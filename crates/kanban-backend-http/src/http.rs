@@ -1,7 +1,14 @@
 use crate::HttpBackend;
+use futures_util::{stream, StreamExt};
 use kanban_api::{ApiError, Page};
 use kanban_domain::{KanbanError, KanbanResult};
 use serde::de::DeserializeOwned;
+
+/// Page size requested for every list page: the server maximum.
+const LIST_PAGE_SIZE: u32 = kanban_core::paginated_list::MAX_PAGE_SIZE as u32;
+
+/// Maximum number of page requests one list walk keeps in flight.
+pub(crate) const MAX_IN_FLIGHT: usize = 8;
 
 pub(crate) fn map_error_response(status: reqwest::StatusCode, body: &str) -> KanbanError {
     match serde_json::from_str::<ApiError>(body) {
@@ -62,41 +69,57 @@ impl HttpBackend {
 
     /// Like [`Self::get_json_list`], but sends `query` on every page request
     /// alongside `page`.
+    ///
+    /// Asks every page for `page_size=500` (the server maximum) and fetches
+    /// the pages after the first concurrently, at most [`MAX_IN_FLIGHT`] at a
+    /// time, concatenating them in page order.
     pub(crate) async fn get_json_list_with_query<T: DeserializeOwned>(
         &self,
         path: &str,
         query: &[(&str, &str)],
     ) -> KanbanResult<Vec<T>> {
-        let url = format!("{}{}", self.base_url(), path);
-        let mut out = Vec::new();
-        let mut page = 1u32;
-        loop {
-            let resp = self
-                .client()
-                .get(&url)
-                .query(&[("page", page)])
-                .query(query)
-                .send()
-                .await
-                .map_err(|e| KanbanError::Transport(e.to_string()))?;
-            let status = resp.status();
-            let body = resp
-                .text()
-                .await
-                .map_err(|e| KanbanError::Transport(e.to_string()))?;
-            if !status.is_success() {
-                return Err(map_error_response(status, &body));
+        let first: Page<T> = self.get_list_page(path, query, 1).await?;
+        let total_pages = first.total_pages;
+        let mut out = first.items;
+        if total_pages > 1 {
+            let rest: Vec<KanbanResult<Page<T>>> = stream::iter(2..=total_pages)
+                .map(|page| self.get_list_page(path, query, page))
+                .buffered(MAX_IN_FLIGHT)
+                .collect()
+                .await;
+            for page in rest {
+                out.extend(page?.items);
             }
-            let page_data: Page<T> = serde_json::from_str(&body)
-                .map_err(|e| KanbanError::Serialization(e.to_string()))?;
-            let total_pages = page_data.total_pages;
-            out.extend(page_data.items);
-            if page >= total_pages {
-                break;
-            }
-            page += 1;
         }
         Ok(out)
+    }
+
+    /// Fetches one page of a list walk, asking for the server's maximum page
+    /// size so a whole collection costs as few round trips as possible.
+    async fn get_list_page<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        page: u32,
+    ) -> KanbanResult<Page<T>> {
+        let url = format!("{}{}", self.base_url(), path);
+        let resp = self
+            .client()
+            .get(&url)
+            .query(&[("page", page), ("page_size", LIST_PAGE_SIZE)])
+            .query(query)
+            .send()
+            .await
+            .map_err(|e| KanbanError::Transport(e.to_string()))?;
+        let status = resp.status();
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| KanbanError::Transport(e.to_string()))?;
+        if !status.is_success() {
+            return Err(map_error_response(status, &body));
+        }
+        serde_json::from_str(&body).map_err(|e| KanbanError::Serialization(e.to_string()))
     }
 }
 
