@@ -1,9 +1,10 @@
 use super::*;
 
 impl Model {
-    /// Resolves a card by id in per-id, then parent-scoped precedence order:
-    /// a per-id result always wins, then a card found in a loaded column
-    /// scope. `NotLoaded` when neither tier names the id.
+    /// Resolves a card by id in per-id, then parent-scoped, then card-listing
+    /// precedence order: a per-id result always wins, then a card found in a
+    /// loaded column scope, then one held only by a loaded card listing.
+    /// `NotLoaded` when no tier names the id.
     pub fn card_by_id_state(&self, id: Uuid) -> LoadState<&Card> {
         if let Some(state) = self.cards_by_id.get(&id) {
             return state.as_ref();
@@ -12,6 +13,15 @@ impl Model {
             if let Some(LoadState::Loaded(cards)) = self.cards_by_column.get(column_id) {
                 if let Some(card) = cards.iter().find(|c| c.id == id) {
                     return LoadState::Loaded(card);
+                }
+            }
+        }
+        if let Some(keys) = self.listing_card_index.get(&id) {
+            for key in keys {
+                if let Some(LoadState::Loaded(listing)) = self.card_listings.get(key) {
+                    if let Some(card) = listing.cards.iter().find(|c| c.id == id) {
+                        return LoadState::Loaded(card);
+                    }
                 }
             }
         }

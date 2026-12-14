@@ -6,6 +6,7 @@ use crate::archived_board::ArchivedBoard;
 use crate::archived_card::ArchivedCard;
 use crate::board::Board;
 use crate::card::Card;
+use crate::card_listing::{CardListingPage, CardListingPageData};
 use crate::column::Column;
 use crate::dependencies::DependencyGraph;
 use crate::load_state::LoadState;
@@ -88,6 +89,8 @@ pub struct Resolved {
     /// board-scoped one, only the whole list.
     pub archived_boards: Collection<ArchivedBoard>,
     pub graph: LoadState<DependencyGraph>,
+    /// Listing pages in request order; pages of one key apply in page order.
+    pub card_listings: Vec<(CardListingPage, LoadState<CardListingPageData>)>,
 }
 
 #[cfg(test)]
