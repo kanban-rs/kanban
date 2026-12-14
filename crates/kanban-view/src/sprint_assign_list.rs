@@ -81,6 +81,19 @@ pub fn build_entries<'a>(
     entries
 }
 
+/// Order sprints the same way the assign dialog lists them: the
+/// Active/Planning section first, then Completed/Ended, each sorted by
+/// sprint number descending; Cancelled sprints are omitted. The filter
+/// dialog lists sprints through this so both surfaces agree on order.
+pub fn ordered_for_filter_dialog(
+    sprints: &[Sprint],
+    board_id: Uuid,
+    now: DateTime<Utc>,
+) -> Vec<&Sprint> {
+    let (active, ended) = Sprint::for_assignment_dialog(sprints, board_id, now);
+    active.into_iter().chain(ended).collect()
+}
+
 /// Move selection to the next selectable entry, skipping headers.
 /// Clamps at the last selectable entry. Returns `None` if no selectable
 /// entries exist.
@@ -482,6 +495,29 @@ mod tests {
         assert!(
             !sprint_section_is_visible(&state, board, now),
             "the create-card picker's ActiveOnly filter excludes Completed sprints entirely"
+        );
+    }
+
+    #[test]
+    fn test_ordered_for_filter_dialog_lists_active_desc_then_completed_desc_without_cancelled() {
+        let now = ts("2026-05-07T00:00:00Z");
+        let board = Uuid::new_v4();
+        let planning_1 = make_sprint(1, board, SprintStatus::Planning, None);
+        let active_2 = make_sprint(2, board, SprintStatus::Active, None);
+        let completed_3 = make_sprint(3, board, SprintStatus::Completed, None);
+        let cancelled_4 = make_sprint(4, board, SprintStatus::Cancelled, None);
+        let (id_1, id_2, id_3) = (planning_1.id, active_2.id, completed_3.id);
+        let sprints = [planning_1, active_2, completed_3, cancelled_4];
+
+        let ordered = ordered_for_filter_dialog(&sprints, board, now);
+
+        let ids: Vec<Uuid> = ordered.iter().map(|s| s.id).collect();
+        assert_eq!(
+            ids,
+            vec![id_2, id_1, id_3],
+            "the filter dialog must list sprints in assign-dialog order: \
+             Active/Planning by number desc, then Completed/Ended by number desc, \
+             with Cancelled omitted"
         );
     }
 }

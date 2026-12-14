@@ -203,21 +203,22 @@ fn test_filter_popup_sprints_scrolls_to_keep_selection_visible() {
         .map(|b| b.id);
     app.push_mode(AppMode::Dialog(DialogMode::FilterOptions));
     let mut dialog = FilterDialogState::new(CardFilters::default());
-    // item_selection 0 = "show unassigned" row, 1..=20 = sprints index-0..19
-    // Select the last sprint (index 19 in the sprint list).
+    // item_selection 0 = "show unassigned" row, 1..=20 = sprints. The popup
+    // lists sprints in assign-dialog order (Active/Planning by number desc),
+    // so the LAST row is the lowest-numbered sprint (FpMark00).
     dialog.item_selection = 20;
     app.filter.dialog_state = Some(dialog);
 
     let output = render_to_string(&mut app, 80, 30);
 
     assert!(
-        output.contains("FpMark19"),
-        "selected sprint (last in filter popup) should be visible after scroll, got:\n{}",
+        output.contains("FpMark00"),
+        "selected sprint (last row in assign order) should be visible after scroll, got:\n{}",
         output
     );
     assert!(
-        !output.contains("FpMark00"),
-        "first sprint in filter popup should have scrolled off-screen, got:\n{}",
+        !output.contains("FpMark19"),
+        "first row in assign order (highest number) should have scrolled off-screen, got:\n{}",
         output
     );
 }
