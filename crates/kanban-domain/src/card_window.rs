@@ -29,7 +29,7 @@ impl CardWindowKey {
             column_id,
             sprint_ids,
             hide_assigned,
-            search: search.map(str::to_string),
+            search: search.map(|s| s.to_string()).filter(|s| !s.is_empty()),
         }
     }
 

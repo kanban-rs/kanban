@@ -14,7 +14,21 @@ impl Model {
     /// Drop every window for `board_id` whose key does not satisfy `keep`,
     /// together with the index entries of their cards. Called when a filter or
     /// search changes so stale windows are not served.
-    pub fn retain_card_windows(&mut self, _board_id: Uuid, _keep: impl Fn(&CardWindowKey) -> bool) {
+    pub fn retain_card_windows(&mut self, board_id: Uuid, keep: impl Fn(&CardWindowKey) -> bool) {
+        let removed: HashSet<CardWindowKey> = self
+            .card_windows
+            .keys()
+            .filter(|key| key.board_id == board_id && !keep(key))
+            .cloned()
+            .collect();
+        if removed.is_empty() {
+            return;
+        }
+        self.window_card_index
+            .retain(|_id, window_key| !removed.contains(window_key));
+        for key in removed {
+            self.card_windows.remove(&key);
+        }
     }
 
     /// Fold one page of a window into the stored prefix, in order: page 1
@@ -22,9 +36,106 @@ impl Model {
     /// loaded prefix. `pub(crate)` because only `apply_resolved` drives it.
     pub(crate) fn apply_card_window_page(
         &mut self,
-        _page: CardWindowPage,
-        _state: LoadState<CardWindowPageData>,
+        page: CardWindowPage,
+        state: LoadState<CardWindowPageData>,
     ) {
+        let CardWindowPage {
+            key,
+            page: page_num,
+            page_size,
+        } = page;
+        match state {
+            LoadState::Loaded(data) => {
+                let CardWindowPageData { cards, total } = data;
+                match page_num {
+                    1 => {
+                        self.card_windows.insert(
+                            key.clone(),
+                            LoadState::Loaded(CardWindow {
+                                cards,
+                                total,
+                                page_size,
+                            }),
+                        );
+                        self.index_window_cards(&key);
+                    }
+                    number if number > 1 => {
+                        self.append_window_page(&key, number, page_size, cards, total);
+                    }
+                    _ => {}
+                }
+                self.maybe_promote_window(&key);
+            }
+            LoadState::Failed(error) => {
+                if page_num == 1 {
+                    self.card_windows.insert(key, LoadState::Failed(error));
+                }
+            }
+            LoadState::Missing | LoadState::NotLoaded => {}
+        }
+    }
+
+    fn index_window_cards(&mut self, key: &CardWindowKey) {
+        if let Some(LoadState::Loaded(window)) = self.card_windows.get(key) {
+            for card in &window.cards {
+                self.window_card_index.insert(card.id, key.clone());
+            }
+        }
+    }
+
+    fn append_window_page(
+        &mut self,
+        key: &CardWindowKey,
+        page_num: u32,
+        page_size: u32,
+        cards: Vec<Card>,
+        total: usize,
+    ) {
+        let expected_start = (page_num as usize - 1) * page_size as usize;
+        let loaded_ids: Option<HashSet<Uuid>> = self
+            .card_windows
+            .get(key)
+            .and_then(|state| state.loaded())
+            .filter(|window| window.page_size == page_size && window.cards.len() >= expected_start)
+            .map(|window| window.cards.iter().map(|card| card.id).collect());
+        let Some(loaded_ids) = loaded_ids else {
+            return;
+        };
+        let appended: Vec<Card> = cards
+            .into_iter()
+            .filter(|card| !loaded_ids.contains(&card.id))
+            .collect();
+        for card in &appended {
+            self.window_card_index.insert(card.id, key.clone());
+        }
+        if let Some(LoadState::Loaded(window)) = self.card_windows.get_mut(key) {
+            window.total = total;
+            window.cards.extend(appended);
+        }
+    }
+
+    fn maybe_promote_window(&mut self, key: &CardWindowKey) {
+        let Some(column_id) = key.column_id else {
+            return;
+        };
+        if !key.is_unfiltered() {
+            return;
+        }
+        let complete_cards = match self.card_windows.get(key) {
+            Some(LoadState::Loaded(window)) if window.is_complete() => Some(window.cards.clone()),
+            _ => None,
+        };
+        let Some(mut cards) = complete_cards else {
+            return;
+        };
+        if matches!(
+            self.cards_by_column.get(&column_id),
+            Some(LoadState::Loaded(_))
+        ) {
+            return;
+        }
+        cards.sort_by_key(|card| card.position);
+        self.set_cards_of_column(column_id, LoadState::Loaded(cards));
     }
 }
 
@@ -289,7 +400,7 @@ mod tests {
     fn test_card_by_id_state_finds_a_card_only_present_in_a_window() {
         let board = Uuid::new_v4();
         let col = Uuid::new_v4();
-        let key = CardWindowKey::unfiltered(board, Some(col));
+        let key = CardWindowKey::new(board, Some(col), BTreeSet::new(), true, None);
         let c = card(board, col, "windowed", 0);
         let mut model = Model::default();
         model.apply_card_window_page(
@@ -307,8 +418,8 @@ mod tests {
         let board = Uuid::new_v4();
         let col_a = Uuid::new_v4();
         let col_b = Uuid::new_v4();
-        let keep_key = CardWindowKey::unfiltered(board, Some(col_a));
-        let drop_key = CardWindowKey::unfiltered(board, Some(col_b));
+        let keep_key = CardWindowKey::new(board, Some(col_a), BTreeSet::new(), true, None);
+        let drop_key = CardWindowKey::new(board, Some(col_b), BTreeSet::new(), true, None);
         let ca = card(board, col_a, "a", 0);
         let cb = card(board, col_b, "b", 0);
         let mut model = Model::default();
