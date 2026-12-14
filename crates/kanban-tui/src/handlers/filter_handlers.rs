@@ -2,6 +2,7 @@ use crate::app::{App, DialogMode, Focus};
 use crossterm::event::KeyCode;
 use kanban_domain::{CardFilters, KanbanOperations, LoadState};
 use kanban_view::filters::{FilterDialogSection, FilterDialogState};
+use kanban_view::sprint_assign_list::ordered_for_filter_dialog;
 
 impl App {
     pub fn handle_open_filter_dialog(&mut self) {
@@ -45,6 +46,15 @@ impl App {
             .and_then(|id| self.model.board_by_id_state(id).loaded().copied())
             .map(|board| board.id);
         let board_sprints = board_id.map(|id| self.board_sprints_view(id));
+        let ordered_sprints: Vec<&kanban_domain::Sprint> = match board_id {
+            Some(id) => match &board_sprints {
+                Some(LoadState::Loaded(sprints)) => {
+                    ordered_for_filter_dialog(sprints, id, chrono::Utc::now())
+                }
+                _ => Vec::new(),
+            },
+            None => Vec::new(),
+        };
 
         if let Some(ref mut dialog_state) = self.filter.dialog_state {
             match key_code {
@@ -60,8 +70,8 @@ impl App {
                 }
                 KeyCode::Char('j') | KeyCode::Down => match dialog_state.current_section {
                     FilterDialogSection::Sprints => match &board_sprints {
-                        Some(LoadState::Loaded(sprints)) => {
-                            let total_items = 1 + sprints.len();
+                        Some(LoadState::Loaded(_)) => {
+                            let total_items = 1 + ordered_sprints.len();
                             if dialog_state.item_selection < total_items.saturating_sub(1) {
                                 dialog_state.item_selection += 1;
                             } else {
@@ -96,8 +106,8 @@ impl App {
                         // select the last item so the cursor is closest to
                         // where the user came from.
                         if dialog_state.current_section == FilterDialogSection::Sprints {
-                            if let Some(LoadState::Loaded(sprints)) = &board_sprints {
-                                let total = 1 + sprints.len();
+                            if let Some(LoadState::Loaded(_)) = &board_sprints {
+                                let total = 1 + ordered_sprints.len();
                                 if total > 1 {
                                     dialog_state.item_selection = total - 1;
                                 }
@@ -118,9 +128,9 @@ impl App {
                         self.apply_filters();
                     } else {
                         match &board_sprints {
-                            Some(LoadState::Loaded(sprints)) => {
+                            Some(LoadState::Loaded(_)) => {
                                 let sprint_idx = dialog_state.item_selection - 1;
-                                if let Some(sprint) = sprints.get(sprint_idx) {
+                                if let Some(sprint) = ordered_sprints.get(sprint_idx) {
                                     let sprint_id = sprint.id;
                                     if dialog_state
                                         .filters
