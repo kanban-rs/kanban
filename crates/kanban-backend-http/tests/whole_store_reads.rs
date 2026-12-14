@@ -61,9 +61,16 @@ async fn test_list_cards_by_column_over_http_does_not_request_descriptions() {
         let board = ctx
             .create_board("Alpha".to_string(), Some("ALP".to_string()))
             .unwrap();
-        let column = ctx.create_column(board.id, "Col".to_string(), None).unwrap();
-        ctx.create_card(board.id, column.id, "Alpha card".to_string(), Default::default())
+        let column = ctx
+            .create_column(board.id, "Col".to_string(), None)
             .unwrap();
+        ctx.create_card(
+            board.id,
+            column.id,
+            "Alpha card".to_string(),
+            Default::default(),
+        )
+        .unwrap();
         column_id = column.id;
     })
     .await;
@@ -100,7 +107,9 @@ async fn test_list_all_cards_over_http_keeps_every_description() {
         let board = ctx
             .create_board("Alpha".to_string(), Some("ALP".to_string()))
             .unwrap();
-        let column = ctx.create_column(board.id, "Col".to_string(), None).unwrap();
+        let column = ctx
+            .create_column(board.id, "Col".to_string(), None)
+            .unwrap();
         let card = ctx
             .create_card(
                 board.id,
