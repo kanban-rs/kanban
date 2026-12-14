@@ -118,9 +118,17 @@ impl HttpBackend {
             )));
         }
         let base_url = base_url.trim_end_matches('/').to_string();
-        let client = reqwest::Client::builder().build().map_err(|e| {
-            kanban_domain::KanbanError::Internal(format!("failed to build http client: {e}"))
-        })?;
+        let mut default_headers = reqwest::header::HeaderMap::new();
+        default_headers.insert(
+            reqwest::header::HeaderName::from_static(kanban_api::CLIENT_VERSION_HEADER),
+            reqwest::header::HeaderValue::from_static(kanban_core::KANBAN_VERSION),
+        );
+        let client = reqwest::Client::builder()
+            .default_headers(default_headers)
+            .build()
+            .map_err(|e| {
+                kanban_domain::KanbanError::Internal(format!("failed to build http client: {e}"))
+            })?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
