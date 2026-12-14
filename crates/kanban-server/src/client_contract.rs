@@ -103,6 +103,16 @@ pub async fn resolve_client_contract(
     next: axum::middleware::Next,
 ) -> axum::response::Response {
     let contract = ClientContract::from_headers(req.headers());
+    match contract {
+        ClientContract::Legacy => {
+            tracing::debug!(client_contract = "legacy", "client contract")
+        }
+        ClientContract::Versioned(v) => tracing::debug!(
+            client_contract = "versioned",
+            client_version = %format_args!("{}.{}.{}", v.major, v.minor, v.patch),
+            "client contract"
+        ),
+    }
     req.extensions_mut().insert(contract);
     next.run(req).await
 }
