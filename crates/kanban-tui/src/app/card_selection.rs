@@ -68,11 +68,27 @@ impl App {
                 .loaded()
                 .map(|card| card.title.clone()),
             CardField::Description => self
-                .model
-                .card_by_id_state(card_id)
-                .loaded()
-                .map(|c| c.description.clone().unwrap_or_default()),
+                .card_with_description(card_id)
+                .map(|c| c.description.unwrap_or_default()),
         }
+    }
+
+    /// The per-id copy of `card_id`, fetching it when it is not loaded yet.
+    ///
+    /// List reads may omit the description, so the copy that seeds the
+    /// description editor must come from this tier. `card_by_id_state` falls
+    /// back to the list copy, which over HTTP carries no description.
+    pub fn card_with_description(&mut self, card_id: uuid::Uuid) -> Option<Card> {
+        if !self.model.card_id_status(card_id).is_loaded() {
+            let mut scope = self.view_scope();
+            scope.card = Some(card_id);
+            self.populate(scope);
+        }
+        self.model
+            .card_id_status(card_id)
+            .loaded()
+            .copied()
+            .cloned()
     }
 
     /// Sets `active_card_id` to `id` if a card with that id exists in the
