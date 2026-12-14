@@ -1,7 +1,7 @@
 //! Whole-store (unscoped) `DataStore` card reads over HTTP.
 
 use kanban_backend_http::HttpBackend;
-use kanban_domain::{ArchivedCard, Card, DataStore};
+use kanban_domain::{ArchivedCard, Card, CreateCardOptions, DataStore};
 use kanban_server::test_helpers::TestServer;
 use kanban_service::{KanbanContext, KanbanOperations};
 use uuid::Uuid;
@@ -16,6 +16,120 @@ fn requests_to(log: &kanban_server::test_helpers::RequestLog, path: &str) -> usi
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     tokio::task::spawn_blocking(f).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn test_list_all_cards_over_http_requests_descriptions_on_every_card_list_request() {
+    let (server, record) = TestServer::start_recording_requests(|ctx| {
+        seed_board_with_card(ctx, "Alpha", "ALP");
+        seed_board_with_card(ctx, "Beta", "BET");
+    })
+    .await;
+    let backend = HttpBackend::new(&server.base_url()).unwrap();
+
+    let _cards: Vec<Card> = blocking(move || backend.list_all_cards().unwrap()).await;
+
+    {
+        let records = record.lock().unwrap();
+        let card_lists: Vec<_> = records
+            .iter()
+            .filter(|r| r.path.starts_with("/v1/boards/") && r.path.ends_with("/cards"))
+            .collect();
+        assert_eq!(
+            card_lists.len(),
+            2,
+            "one card list request per board: {:?}",
+            card_lists.iter().map(|r| &r.path).collect::<Vec<_>>()
+        );
+        for r in card_lists {
+            assert!(
+                r.has_query_param("include", "description"),
+                "whole-store card read {} must request descriptions, got query {:?}",
+                r.path,
+                r.query
+            );
+        }
+    }
+
+    server.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn test_list_cards_by_column_over_http_does_not_request_descriptions() {
+    let mut column_id = Uuid::nil();
+    let (server, record) = TestServer::start_recording_requests(|ctx| {
+        let board = ctx
+            .create_board("Alpha".to_string(), Some("ALP".to_string()))
+            .unwrap();
+        let column = ctx.create_column(board.id, "Col".to_string(), None).unwrap();
+        ctx.create_card(board.id, column.id, "Alpha card".to_string(), Default::default())
+            .unwrap();
+        column_id = column.id;
+    })
+    .await;
+    let backend = HttpBackend::new(&server.base_url()).unwrap();
+    let col = column_id;
+
+    let _cards: Vec<Card> = blocking(move || backend.list_cards_by_column(col).unwrap()).await;
+
+    {
+        let records = record.lock().unwrap();
+        let read = records
+            .iter()
+            .find(|r| r.path.ends_with("/cards"))
+            .expect("a card list request must be recorded");
+        assert_eq!(
+            read.query_param("include"),
+            None,
+            "display reads feed the task tiers and must not request descriptions"
+        );
+        assert_eq!(
+            read.query_param("column_id").as_deref(),
+            Some(col.to_string().as_str()),
+            "the column filter is still sent"
+        );
+    }
+
+    server.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn test_list_all_cards_over_http_keeps_every_description() {
+    let mut card_id = Uuid::nil();
+    let (server, _record) = TestServer::start_recording_requests(|ctx| {
+        let board = ctx
+            .create_board("Alpha".to_string(), Some("ALP".to_string()))
+            .unwrap();
+        let column = ctx.create_column(board.id, "Col".to_string(), None).unwrap();
+        let card = ctx
+            .create_card(
+                board.id,
+                column.id,
+                "Alpha card".to_string(),
+                CreateCardOptions {
+                    description: Some("whole-store body".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        card_id = card.id;
+    })
+    .await;
+    let backend = HttpBackend::new(&server.base_url()).unwrap();
+
+    let cards: Vec<Card> = blocking(move || backend.list_all_cards().unwrap()).await;
+
+    let card = cards
+        .iter()
+        .find(|c| c.id == card_id)
+        .expect("the seeded card is in the whole-store read");
+    assert_eq!(
+        card.description.as_deref(),
+        Some("whole-store body"),
+        "whole-store copies (export, transfer, seed-a-new-file) must keep every description"
+    );
+
+    server.shutdown().await;
 }
 
 fn seed_board_with_card(ctx: &mut KanbanContext, name: &str, prefix: &str) -> (Uuid, Uuid) {
