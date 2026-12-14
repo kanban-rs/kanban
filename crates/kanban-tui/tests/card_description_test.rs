@@ -325,8 +325,10 @@ fn test_editing_the_description_does_not_open_when_the_per_id_read_fails() {
         .as_ref()
         .expect("an error banner is shown");
     assert!(
-        banner.message.contains("has not loaded"),
-        "the banner names the not-loaded state, got: {}",
+        banner
+            .message
+            .contains("Can't load this card's description"),
+        "the banner names the failed load and that the editor stayed closed, got: {}",
         banner.message
     );
 }

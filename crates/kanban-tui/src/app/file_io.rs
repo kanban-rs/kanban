@@ -102,7 +102,9 @@ impl App {
         };
         let Some(seed) = self.editor_seed(field, card_id) else {
             if matches!(field, CardField::Description) {
-                self.set_error("The card's description has not loaded; try again");
+                self.set_error(
+                    "Can't load this card's description — the editor was not opened. Try again.",
+                );
             }
             return Ok(());
         };
