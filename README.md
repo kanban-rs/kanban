@@ -166,6 +166,7 @@ You can also change it in the configuration editor (Settings, then `e`). The `ba
 ### Boards & Cards
 - Multiple boards, each with custom columns and WIP limits
 - Rich cards: title, description, priority (Low/Medium/High/Critical), status (Todo/InProgress/Blocked/Done), story points, due dates
+- Card labels: free-form labels per card — attach at create/update time (`kanban card create --labels bug --labels urgent`, `kanban card update --clear-labels` to remove all) and filter with the repeatable `kanban card list --labels` (a card must carry ALL listed labels). A global registry (`kanban label list|get|upsert|delete`) gives each label a case-sensitive name plus optional color and description; the MCP server mirrors this end to end (`tool_upsert_label`, `tool_list_labels`, `tool_get_label`, `tool_delete_label`, `tool_assign_label_to_cards`, `tool_remove_label_from_cards`, plus the `list_cards` labels filter)
 - Card numbering with configurable prefix (e.g. `KAN-42`)
 - Card relations: parent/child (Spawns, a directed acyclic graph — a card may have more than one parent), blocking (with severity), and undirected relates (with sub-kind) — each with cycle / self-reference detection and dedicated `kanban relation` CLI + MCP tools
 - Archive and restore cards
