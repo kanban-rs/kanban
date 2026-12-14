@@ -17,6 +17,11 @@ pub(crate) fn map_error_response(status: reqwest::StatusCode, body: &str) -> Kan
     }
 }
 
+#[allow(dead_code)]
+pub(crate) fn is_entity_not_found(_status: reqwest::StatusCode, _body: &str) -> bool {
+    false
+}
+
 impl HttpBackend {
     pub(crate) async fn get_json<T: DeserializeOwned>(
         &self,
@@ -147,5 +152,31 @@ mod tests {
         );
 
         server.shutdown().await;
+    }
+
+    #[test]
+    fn test_an_entity_not_found_404_reads_as_empty_but_another_404_body_fails() {
+        assert!(
+            super::is_entity_not_found(
+                reqwest::StatusCode::NOT_FOUND,
+                r#"{"code":"NOT_FOUND","message":"Board not found"}"#
+            ),
+            "a 404 carrying an entity-not-found error must be recognised"
+        );
+        assert!(
+            !super::is_entity_not_found(
+                reqwest::StatusCode::NOT_FOUND,
+                r#"{"code":"INTERNAL","message":"boom"}"#
+            ),
+            "a 404 with a different error code is not an entity-not-found"
+        );
+        assert!(
+            !super::is_entity_not_found(reqwest::StatusCode::NOT_FOUND, ""),
+            "an empty 404 body from a missing route is not an entity-not-found"
+        );
+        assert!(
+            !super::is_entity_not_found(reqwest::StatusCode::OK, r#"{"code":"NOT_FOUND"}"#),
+            "only a 404 status counts"
+        );
     }
 }

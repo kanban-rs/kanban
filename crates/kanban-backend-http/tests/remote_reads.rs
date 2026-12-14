@@ -278,6 +278,97 @@ async fn test_list_columns_by_board_returns_empty_for_an_unknown_board() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn test_list_columns_by_board_reads_only_the_column_list() {
+    let mut board_id = Uuid::nil();
+    let (server, record) = TestServer::start_recording_requests(|ctx| {
+        let board = ctx
+            .create_board("Alpha".to_string(), Some("ALP".to_string()))
+            .unwrap();
+        ctx.create_column(board.id, "Todo".to_string(), None)
+            .unwrap();
+        ctx.create_column(board.id, "Doing".to_string(), None)
+            .unwrap();
+        board_id = board.id;
+    })
+    .await;
+    let backend = HttpBackend::new(&server.base_url()).unwrap();
+    let board = board_id;
+
+    let columns: Vec<Column> =
+        blocking(move || backend.list_columns_by_board(board).unwrap()).await;
+    assert_eq!(columns.len(), 2, "both seeded columns come back");
+
+    {
+        let records = record.lock().unwrap();
+        let board_reads: Vec<String> = records
+            .iter()
+            .filter(|r| r.path == format!("/v1/boards/{board}"))
+            .map(|r| r.path.clone())
+            .collect();
+        assert!(
+            board_reads.is_empty(),
+            "the parent pre-GET must be gone, saw {board_reads:?}"
+        );
+        let col_lists: Vec<String> = records
+            .iter()
+            .filter(|r| r.path == format!("/v1/boards/{board}/columns"))
+            .map(|r| r.path.clone())
+            .collect();
+        assert_eq!(
+            col_lists.len(),
+            1,
+            "exactly one columns-list request, saw {:?}",
+            records.iter().map(|r| &r.path).collect::<Vec<_>>()
+        );
+    }
+
+    server.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn test_list_archived_cards_by_board_reads_only_the_marker_list() {
+    let mut board_id = Uuid::nil();
+    let (server, record) = TestServer::start_recording_requests(|ctx| {
+        let board = ctx
+            .create_board("Alpha".to_string(), Some("ALP".to_string()))
+            .unwrap();
+        board_id = board.id;
+    })
+    .await;
+    let backend = HttpBackend::new(&server.base_url()).unwrap();
+    let board = board_id;
+
+    let archived = blocking(move || backend.list_archived_cards_by_board(board).unwrap()).await;
+    assert!(archived.is_empty(), "no archived cards were seeded");
+
+    {
+        let records = record.lock().unwrap();
+        let board_reads: Vec<String> = records
+            .iter()
+            .filter(|r| r.path == format!("/v1/boards/{board}"))
+            .map(|r| r.path.clone())
+            .collect();
+        assert!(
+            board_reads.is_empty(),
+            "the parent pre-GET must be gone, saw {board_reads:?}"
+        );
+        let marker_lists: Vec<String> = records
+            .iter()
+            .filter(|r| r.path == format!("/v1/boards/{board}/archived-cards"))
+            .map(|r| r.path.clone())
+            .collect();
+        assert_eq!(
+            marker_lists.len(),
+            1,
+            "exactly one archived-cards-list request, saw {:?}",
+            records.iter().map(|r| &r.path).collect::<Vec<_>>()
+        );
+    }
+
+    server.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn test_get_card_round_trips_board_id_and_prefix() {
     let server = TestServer::start().await;
     let board_id = seed_board(&server, "Card Board").await;
