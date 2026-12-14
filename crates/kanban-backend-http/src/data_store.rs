@@ -140,13 +140,8 @@ impl DataStore for HttpBackend {
 
     fn list_columns_by_board(&self, board_id: Uuid) -> KanbanResult<Vec<Column>> {
         self.block_on(async {
-            let board: Option<BoardResponse> =
-                self.get_json(&format!("/v1/boards/{board_id}")).await?;
-            let Some(_) = board else {
-                return Ok(Vec::new());
-            };
             let resp: Vec<ColumnResponse> = self
-                .get_json_list(&format!("/v1/boards/{board_id}/columns"))
+                .get_json_list_or_empty(&format!("/v1/boards/{board_id}/columns"), &[])
                 .await?;
             Ok(resp.iter().map(column_from_response).collect())
         })
@@ -360,13 +355,8 @@ impl DataStore for HttpBackend {
 
     fn list_archived_cards_by_board(&self, board_id: Uuid) -> KanbanResult<Vec<ArchivedCard>> {
         self.block_on(async {
-            let board: Option<BoardResponse> =
-                self.get_json(&format!("/v1/boards/{board_id}")).await?;
-            let Some(_) = board else {
-                return Ok(Vec::new());
-            };
             let resp: Vec<ArchivedCardResponse> = self
-                .get_json_list(&format!("/v1/boards/{board_id}/archived-cards"))
+                .get_json_list_or_empty(&format!("/v1/boards/{board_id}/archived-cards"), &[])
                 .await?;
             Ok(resp.iter().map(archived_card_from_response).collect())
         })
@@ -422,14 +412,16 @@ impl DataStore for HttpBackend {
 
     fn list_sprints_by_board(&self, board_id: Uuid) -> KanbanResult<Vec<Sprint>> {
         self.block_on(async {
-            let board: Option<BoardResponse> =
-                self.get_json(&format!("/v1/boards/{board_id}")).await?;
-            let Some(board) = board else {
+            let board_path = format!("/v1/boards/{board_id}");
+            let sprints_path = format!("/v1/boards/{board_id}/sprints");
+            let (board, resp) = tokio::join!(
+                self.get_json::<BoardResponse>(&board_path),
+                self.get_json_list::<SprintResponse>(&sprints_path),
+            );
+            let Some(board) = board? else {
                 return Ok(Vec::new());
             };
-            let resp: Vec<SprintResponse> = self
-                .get_json_list(&format!("/v1/boards/{board_id}/sprints"))
-                .await?;
+            let resp = resp?;
             Ok(resp
                 .iter()
                 .map(|s| sprint_from_response(s, &board.sprint_names))
