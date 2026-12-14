@@ -16,10 +16,12 @@ impl Model {
                 }
             }
         }
-        if let Some(key) = self.window_card_index.get(&id) {
-            if let Some(LoadState::Loaded(window)) = self.card_windows.get(key) {
-                if let Some(card) = window.cards.iter().find(|c| c.id == id) {
-                    return LoadState::Loaded(card);
+        if let Some(keys) = self.window_card_index.get(&id) {
+            for key in keys {
+                if let Some(LoadState::Loaded(window)) = self.card_windows.get(key) {
+                    if let Some(card) = window.cards.iter().find(|c| c.id == id) {
+                        return LoadState::Loaded(card);
+                    }
                 }
             }
         }

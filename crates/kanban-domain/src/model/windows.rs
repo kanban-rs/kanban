@@ -24,8 +24,10 @@ impl Model {
         if removed.is_empty() {
             return;
         }
-        self.window_card_index
-            .retain(|_id, window_key| !removed.contains(window_key));
+        for keys in self.window_card_index.values_mut() {
+            keys.retain(|window_key| !removed.contains(window_key));
+        }
+        self.window_card_index.retain(|_id, keys| !keys.is_empty());
         for key in removed {
             self.card_windows.remove(&key);
         }
@@ -49,6 +51,12 @@ impl Model {
                 let CardWindowPageData { cards, total } = data;
                 match page_num {
                     1 => {
+                        let replaced: Vec<Uuid> = self
+                            .card_windows
+                            .get(&key)
+                            .and_then(|state| state.loaded())
+                            .map(|window| window.cards.iter().map(|card| card.id).collect())
+                            .unwrap_or_default();
                         self.card_windows.insert(
                             key.clone(),
                             LoadState::Loaded(CardWindow {
@@ -57,6 +65,17 @@ impl Model {
                                 page_size,
                             }),
                         );
+                        let kept: HashSet<Uuid> = self
+                            .card_windows
+                            .get(&key)
+                            .and_then(|state| state.loaded())
+                            .map(|window| window.cards.iter().map(|card| card.id).collect())
+                            .unwrap_or_default();
+                        for id in replaced {
+                            if !kept.contains(&id) {
+                                self.unindex_window_card(&id, &key);
+                            }
+                        }
                         self.index_window_cards(&key);
                     }
                     number if number > 1 => {
@@ -78,7 +97,26 @@ impl Model {
     fn index_window_cards(&mut self, key: &CardWindowKey) {
         if let Some(LoadState::Loaded(window)) = self.card_windows.get(key) {
             for card in &window.cards {
-                self.window_card_index.insert(card.id, key.clone());
+                let keys = self.window_card_index.entry(card.id).or_default();
+                if !keys.contains(key) {
+                    keys.push(key.clone());
+                }
+            }
+        }
+    }
+
+    fn index_window_card(&mut self, card_id: &Uuid, key: &CardWindowKey) {
+        let keys = self.window_card_index.entry(*card_id).or_default();
+        if !keys.contains(key) {
+            keys.push(key.clone());
+        }
+    }
+
+    fn unindex_window_card(&mut self, card_id: &Uuid, key: &CardWindowKey) {
+        if let Some(keys) = self.window_card_index.get_mut(card_id) {
+            keys.retain(|window_key| window_key != key);
+            if keys.is_empty() {
+                self.window_card_index.remove(card_id);
             }
         }
     }
@@ -106,7 +144,7 @@ impl Model {
             .filter(|card| !loaded_ids.contains(&card.id))
             .collect();
         for card in &appended {
-            self.window_card_index.insert(card.id, key.clone());
+            self.index_window_card(&card.id, key);
         }
         if let Some(LoadState::Loaded(window)) = self.card_windows.get_mut(key) {
             window.total = total;
@@ -176,7 +214,11 @@ mod tests {
             }),
         );
         for c in &cards {
-            model.window_card_index.insert(c.id, key.clone());
+            model
+                .window_card_index
+                .entry(c.id)
+                .or_default()
+                .push(key.clone());
         }
     }
 
@@ -442,6 +484,79 @@ mod tests {
         assert!(model.card_window_state(&drop_key).is_not_loaded());
         assert!(model.card_by_id_state(ca.id).is_loaded());
         assert!(model.card_by_id_state(cb.id).is_not_loaded());
+    }
+
+    #[test]
+    fn test_replacing_a_window_prunes_its_index_entries_for_dropped_cards() {
+        let board = Uuid::new_v4();
+        let col = Uuid::new_v4();
+        let key = CardWindowKey::unfiltered(board, Some(col));
+        let a = card(board, col, "a", 0);
+        let b = card(board, col, "b", 1);
+        let mut model = Model::default();
+        model.apply_card_window_page(
+            page(&key, 1, 10),
+            LoadState::Loaded(CardWindowPageData {
+                cards: vec![a.clone(), b.clone()],
+                total: 2,
+            }),
+        );
+        model.apply_card_window_page(
+            page(&key, 1, 10),
+            LoadState::Loaded(CardWindowPageData {
+                cards: vec![a.clone()],
+                total: 1,
+            }),
+        );
+        let names = |model: &Model, id: Uuid| {
+            model
+                .window_card_index
+                .get(&id)
+                .map(|keys| keys.contains(&key))
+                .unwrap_or(false)
+        };
+        assert!(
+            names(&model, a.id),
+            "a card still in the window must stay indexed under its key"
+        );
+        assert!(
+            !names(&model, b.id),
+            "a card dropped by a page-1 replacement must not stay indexed under the replaced key"
+        );
+    }
+
+    #[test]
+    fn test_a_card_held_by_two_windows_stays_findable_when_one_window_is_retained() {
+        let board = Uuid::new_v4();
+        let col = Uuid::new_v4();
+        let col_key = CardWindowKey::new(board, Some(col), BTreeSet::new(), true, None);
+        let board_key = CardWindowKey::unfiltered(board, None);
+        let a = card(board, col, "a", 0);
+        let b = card(board, col, "b", 1);
+        let mut model = Model::default();
+        model.apply_card_window_page(
+            page(&col_key, 1, 10),
+            LoadState::Loaded(CardWindowPageData {
+                cards: vec![a.clone()],
+                total: 1,
+            }),
+        );
+        model.apply_card_window_page(
+            page(&board_key, 1, 10),
+            LoadState::Loaded(CardWindowPageData {
+                cards: vec![a.clone(), b.clone()],
+                total: 2,
+            }),
+        );
+        model.retain_card_windows(board, |k| *k == col_key);
+        assert!(
+            model.card_by_id_state(a.id).is_loaded(),
+            "a card still held by the retained window must stay findable after the other window is dropped"
+        );
+        assert!(
+            model.card_by_id_state(b.id).is_not_loaded(),
+            "a card only held by the dropped window must not stay findable"
+        );
     }
 
     #[test]

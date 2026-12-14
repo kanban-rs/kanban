@@ -57,9 +57,10 @@ pub struct Model {
     /// by [`CardWindowKey`]. A window is what a column renders from until its
     /// complete tier has loaded.
     card_windows: HashMap<CardWindowKey, LoadState<CardWindow>>,
-    /// Reverse index from card id to the window holding it, so a card that
-    /// exists only in a loaded window stays findable by `card_by_id_state`.
-    window_card_index: HashMap<Uuid, CardWindowKey>,
+    /// Reverse index from card id to every window holding it, so a card that
+    /// exists only in a loaded window stays findable by `card_by_id_state`
+    /// even when other windows holding the same card are dropped.
+    window_card_index: HashMap<Uuid, Vec<CardWindowKey>>,
 }
 
 impl Default for Model {
