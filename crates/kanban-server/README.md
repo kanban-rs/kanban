@@ -49,7 +49,7 @@ On startup the server opens (or creates) the board file, binds the configured ad
 | `KANBAN_ADDR` | `127.0.0.1:0` (ephemeral loopback) | Address the HTTP server binds, as `host:port` where host is an IP literal (`127.0.0.1`, `0.0.0.0`, `[::1]`); hostnames such as `localhost` are not resolved. Resolved with the same layered precedence as `KANBAN_FILE`: the `--addr` flag wins, then `KANBAN_ADDR`, then the `server_addr` key in the config file, then the default. Set `0.0.0.0:<port>` to accept non-loopback connections (e.g. behind a reverse proxy). |
 | `KANBAN_SHUTDOWN_GRACE_SECS` | `10` | Seconds to wait after a shutdown signal for in-flight responses to complete before remaining connections are closed. Open SSE streams never end on their own, so this is what bounds shutdown. An unparseable value falls back to the default. |
 | `RUST_LOG` | unset (⇒ `error` only) | Standard `tracing-subscriber` env filter. Set to `info` to see the startup log line. Per-request access logging comes from tower-http's TraceLayer; set `tower_http=debug` (or `debug`) to see one span per request with method, path, status and latency. |
-| `KANBAN_CORS_ORIGINS` | unset (no CORS layer, same-origin only) | Comma-separated list of allowed browser origins. Unset means no CORS headers are sent at all. A single `*` allows any origin and is intended for local development only. A list allows exactly those origins with the GET/POST/PUT/PATCH/DELETE methods and the `content-type`, `if-match`, `if-none-match` and `x-kanban-client-id` request headers, and exposes `ETag` on responses so browser clients can use conditional requests cross-origin. |
+| `KANBAN_CORS_ORIGINS` | unset (no CORS layer, same-origin only) | Comma-separated list of allowed browser origins. Unset means no CORS headers are sent at all. A single `*` allows any origin and is intended for local development only. A list allows exactly those origins with the GET/POST/PUT/PATCH/DELETE methods and the `content-type`, `if-match`, `if-none-match`, `x-kanban-client-id` and `x-kanban-client-version` request headers, and exposes `ETag` on responses so browser clients can use conditional requests cross-origin. |
 | `KANBAN_REQUEST_TIMEOUT_SECS` | `30` | Seconds a single request may take before the server answers 408 Request Timeout. `0` disables the timeout entirely. An unparseable value falls back to the default. |
 
 The bind address can also be set with the `--addr` flag or the `server_addr` key in the kanban config file (`~/.config/kanban/config.toml`); the resolution order is `--addr` > `KANBAN_ADDR` > `server_addr` > the `127.0.0.1:0` default.
@@ -156,6 +156,12 @@ Send `X-Kanban-Client-Id: <uuid>` on a write request to attribute it to that cli
 The header is a client-generated UUID, stable for the client's lifetime; omit it and the write is recorded and broadcast with a nil `issued_by`. A value that does not parse as a UUID is rejected with `422 VALIDATION_FAILED` before the request reaches the store. The identity is unauthenticated: any client can send any UUID, so it identifies provenance for echo suppression and auditing, not authorization.
 
 Every write route honours the header. Frames whose origin is an external file writer detected by the watcher carry a nil `issued_by`, since no client issued them.
+
+### Client version contract
+
+Send `X-Kanban-Client-Version: <MAJOR.MINOR.PATCH>` to tell the server which client build you are. The server resolves it once per request into a compatibility contract and maps it to named behaviours — starting with how `GET /v1/boards/{board_id}/cards` treats `description` (full lists for legacy clients, `?include=description` opt-in for versioned ones). A `-pre`/`+build` suffix is ignored.
+
+An **absent** header means the legacy contract: released clients (v0.10.0/v0.11.0), scripts and `curl` send no version, and a malformed value is treated exactly as absent, so they keep today's full card lists. The header is unauthenticated and for compatibility only — the server never grants or refuses anything on it. All version comparisons live in one resolver (`client_contract::behaviour_for`); handlers never compare versions themselves.
 
 ## Endpoints
 
