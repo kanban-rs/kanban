@@ -8,7 +8,7 @@ use kanban_domain::{
     ArchivedFilter, Board, Card, Column, DataStore, DependencyGraph, EntityIds, Invalidation,
     KanbanOperations, LoadState, Model, NoProjections, Prefix, RelatesKind, Severity, Sprint,
 };
-use kanban_server::test_helpers::TestServer;
+use kanban_server::test_helpers::{StubReply, StubServer, TestServer};
 use kanban_service::{
     requestable, AppConfig, FetchPlan, FetchRound, KanbanBackend, KanbanContext, LoadedEntities,
 };
@@ -364,6 +364,28 @@ async fn test_list_archived_cards_by_board_reads_only_the_marker_list() {
             records.iter().map(|r| &r.path).collect::<Vec<_>>()
         );
     }
+
+    server.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn test_a_column_list_route_missing_on_the_server_fails_instead_of_reading_empty() {
+    let server = StubServer::start(|_method, path| {
+        if path.ends_with("/columns") {
+            StubReply::empty(404)
+        } else {
+            StubReply::empty(200)
+        }
+    })
+    .await;
+    let backend = HttpBackend::new(&server.base_url()).unwrap();
+
+    let result = blocking(move || backend.list_columns_by_board(Uuid::new_v4())).await;
+
+    assert!(
+        result.is_err(),
+        "a 404 from a missing route must surface as an error, not an empty collection"
+    );
 
     server.shutdown().await;
 }
