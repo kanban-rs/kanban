@@ -29,8 +29,19 @@ impl ClientVersion {
 
     /// `MAJOR.MINOR.PATCH`, optionally followed by `-pre` and/or `+build`,
     /// which are ignored. Anything else is `None`.
-    pub fn parse(_raw: &str) -> Option<Self> {
-        None
+    pub fn parse(raw: &str) -> Option<Self> {
+        let without_build = raw.split_once('+').map_or(raw, |(v, _)| v);
+        let core = without_build
+            .split_once('-')
+            .map_or(without_build, |(v, _)| v);
+        let mut parts = core.split('.');
+        let major = parts.next()?.parse().ok()?;
+        let minor = parts.next()?.parse().ok()?;
+        let patch = parts.next()?.parse().ok()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        Some(Self::new(major, minor, patch))
     }
 }
 
@@ -46,8 +57,11 @@ pub enum ClientContract {
 
 impl ClientContract {
     pub fn from_headers(headers: &axum::http::HeaderMap) -> Self {
-        let _ = headers;
-        Self::Legacy
+        headers
+            .get(CLIENT_VERSION_HEADER)
+            .and_then(|v| v.to_str().ok())
+            .and_then(ClientVersion::parse)
+            .map_or(Self::Legacy, Self::Versioned)
     }
 }
 
@@ -72,17 +86,24 @@ const CARD_LIST_OPT_IN_SINCE: ClientVersion = ClientVersion::new(0, 11, 0);
 
 /// The only place client versions are compared.
 pub fn behaviour_for(contract: ClientContract) -> ContractBehaviour {
-    let _ = contract;
+    let card_list_descriptions = match contract {
+        ClientContract::Versioned(v) if v >= CARD_LIST_OPT_IN_SINCE => {
+            CardListDescriptions::OnRequest
+        }
+        ClientContract::Versioned(_) | ClientContract::Legacy => CardListDescriptions::Always,
+    };
     ContractBehaviour {
-        card_list_descriptions: CardListDescriptions::Always,
+        card_list_descriptions,
     }
 }
 
 /// Parses the header once and stores the contract as a request extension.
 pub async fn resolve_client_contract(
-    req: axum::extract::Request,
+    mut req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
+    let contract = ClientContract::from_headers(req.headers());
+    req.extensions_mut().insert(contract);
     next.run(req).await
 }
 
