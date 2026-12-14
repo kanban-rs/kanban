@@ -57,6 +57,16 @@ impl HttpBackend {
         &self,
         path: &str,
     ) -> KanbanResult<Vec<T>> {
+        self.get_json_list_with_query(path, &[]).await
+    }
+
+    /// Like [`Self::get_json_list`], but sends `query` on every page request
+    /// alongside `page`.
+    pub(crate) async fn get_json_list_with_query<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> KanbanResult<Vec<T>> {
         let url = format!("{}{}", self.base_url(), path);
         let mut out = Vec::new();
         let mut page = 1u32;
@@ -65,6 +75,7 @@ impl HttpBackend {
                 .client()
                 .get(&url)
                 .query(&[("page", page)])
+                .query(query)
                 .send()
                 .await
                 .map_err(|e| KanbanError::Transport(e.to_string()))?;

@@ -22,7 +22,8 @@ pub use boards::{
 pub use cards::{
     ArchivedCardResponse, BatchArchiveRequest, BatchAssignSprintRequest, BatchFailure,
     BatchMoveRequest, BatchOperationResponse, BatchUpdateItem, BatchUpdateRequest, CardResponse,
-    CreateCardRequest, ReplaceCardRequest, UpdateCardRequest,
+    CreateCardRequest, ReplaceCardRequest, UpdateCardRequest, CARD_LIST_INCLUDE_DESCRIPTION,
+    CARD_LIST_INCLUDE_PARAM,
 };
 pub use client_id::CLIENT_ID_HEADER;
 pub use columns::{
