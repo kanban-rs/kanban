@@ -101,10 +101,6 @@ impl KanbanContext {
             .ok_or_else(|| KanbanError::not_found("Column", column_id))?;
 
         if let Some(limit) = column.wip_limit {
-            // `moving_set.len()` is the post-dedup mover count — `compute_move_positions`
-            // emits one `MoveCard` per unique id, so the pre-check must use the same
-            // count to avoid a false `WipLimitExceeded` when the caller passes
-            // duplicates that would actually fit under the limit.
             let moving_set: HashSet<Uuid> = ids.iter().copied().collect();
             let non_moving = existing
                 .iter()
@@ -165,8 +161,10 @@ impl KanbanContext {
         )
     }
 
+    /// Archive a set of cards. Local: the archive plus `CompactColumnPositions`
+    /// repack of each affected column as one undo entry. Remote: one
+    /// `archive_cards` batch-wire call.
     pub fn archive_cards_impl(&mut self, ids: Vec<Uuid>) -> KanbanResult<(usize, Invalidation)> {
-        use kanban_domain::commands::ArchiveCards;
         if let Some(rw) = self.backend.remote_batch_writes() {
             let (outcome, invalidation) = rw.archive_cards(&ids)?;
             return Ok((super::remote_batch_count(outcome)?, invalidation));
@@ -174,12 +172,71 @@ impl KanbanContext {
         if self.backend.remote_writes().is_some() {
             return Err(KanbanError::unsupported("archive_cards"));
         }
+        use kanban_domain::commands::{ArchiveCards, CompactColumnPositions};
+        let command = Command::Card(CardCommand::Archive(ArchiveCards { ids: ids.clone() }));
         let before = self.backend.list_archived_cards()?.len();
-        let invalidation =
-            self.execute(vec![Command::Card(CardCommand::Archive(ArchiveCards {
-                ids,
-            }))])?;
+        let already_archived_ids: std::collections::HashSet<_> = self
+            .backend
+            .list_archived_cards()?
+            .into_iter()
+            .map(|a| a.entity_id)
+            .collect();
+        let affected_column_ids: Vec<Uuid> = ids
+            .iter()
+            .filter(|id| !already_archived_ids.contains(*id))
+            .filter_map(|id| self.backend.get_card(*id).ok().flatten())
+            .map(|card| card.column_id)
+            .collect();
+        let affected_column_ids: std::collections::BTreeSet<_> =
+            affected_column_ids.into_iter().collect();
+        let mut batch = vec![command];
+        for column_id in affected_column_ids {
+            batch.push(Command::Card(CardCommand::CompactPositions(
+                CompactColumnPositions { column_id },
+            )));
+        }
+        let invalidation = self.execute(batch)?;
         let count = self.backend.list_archived_cards()?.len() - before;
+        Ok((count, invalidation))
+    }
+
+    /// Permanently delete a set of cards. Local: one undo entry.
+    /// Remote: a sequence of per-card `delete_card` wire calls.
+    pub fn delete_cards_impl(&mut self, ids: Vec<Uuid>) -> KanbanResult<(usize, Invalidation)> {
+        use kanban_domain::card_lifecycle::dedup_preserving_order;
+        if let Some(rw) = self.backend.remote_writes() {
+            let mut invalidation: Option<kanban_domain::EntityIds> = Some(Default::default());
+            let mut deleted = 0usize;
+            for id in &ids {
+                match rw.delete_card(*id) {
+                    Ok(Invalidation::All) => invalidation = None,
+                    Ok(Invalidation::Entities(ids_)) => {
+                        if let Some(acc) = &mut invalidation {
+                            acc.merge(ids_);
+                        }
+                    }
+                    Err(e) => return Err(e),
+                };
+                deleted += 1;
+            }
+            return Ok((
+                deleted,
+                invalidation
+                    .map(Invalidation::Entities)
+                    .unwrap_or(Invalidation::All),
+            ));
+        }
+        let ids = dedup_preserving_order(&ids);
+        let count = ids.len();
+        let batch: Vec<Command> = ids
+            .into_iter()
+            .map(|id| {
+                Command::Card(CardCommand::Delete(kanban_domain::commands::DeleteCard {
+                    card_id: id,
+                }))
+            })
+            .collect();
+        let invalidation = self.execute(batch)?;
         Ok((count, invalidation))
     }
 
@@ -223,15 +280,8 @@ impl KanbanContext {
 
         let count = updates.len();
         let mut batch: Vec<Command> = Vec::with_capacity(count * 3);
-        // Track per-column position offsets within this batch so chained moves
-        // into the same target column don't all collapse onto the same
-        // position. Both branches below read the target column's count once
-        // per call against the pre-batch state.
         let mut position_offsets: HashMap<Uuid, i32> = HashMap::new();
 
-        // At most one chained move and one chained status update per card, in
-        // that order — the move (if any) must land the card in its target
-        // column before a completion-column status flip is applied to it.
         #[derive(Default)]
         struct Chained {
             mov: Option<(Uuid, i32)>,
@@ -251,13 +301,6 @@ impl KanbanContext {
                     }
                 }
                 (_, Some(new_col)) => {
-                    // A genuine column change must go through MoveCard, the same
-                    // as move_card/move_cards — that's what enforces the target
-                    // column's WIP limit and syncs card.board_id to the target
-                    // column's board on a cross-board move. Skipped when the
-                    // "new" column is actually the card's current one (e.g. a
-                    // PUT-replace that resubmits every field) — that's not a
-                    // move, so column_id/position/board_id must stay as-is.
                     let already_in_column = self
                         .backend
                         .get_card(card_id)?

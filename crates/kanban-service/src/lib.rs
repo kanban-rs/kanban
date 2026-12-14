@@ -12,7 +12,7 @@
 
 pub use kanban_api as api;
 pub use kanban_backend as backend;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-helpers"))]
 mod backend_test_support;
 mod cascade;
 pub mod config;
