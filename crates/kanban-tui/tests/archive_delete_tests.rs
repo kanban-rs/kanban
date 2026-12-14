@@ -668,3 +668,49 @@ fn test_no_board_in_scope_leaves_restore_and_permanent_delete_animations_unstart
         "board 1's card must not animate a permanent delete off board 2's scope"
     );
 }
+
+#[test]
+fn test_detail_d_archives_the_card_without_deleting_it() {
+    // KAN-1822: `d` in Card Detail archives (restorable), it does not delete.
+    // The 'd' arm runs handle_archive_card() then pops the mode; pin the
+    // archive-not-delete semantics here.
+    let mut app = App::test_default();
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "Todo".into(), None)
+        .unwrap();
+    let card = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Card".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+    app.selection.active_board_id = Some(board.id);
+    app.selection.active_card_id = Some(card.id);
+    app.focus.active = Focus::Cards;
+    app.reload_model();
+    app.prepare_frame();
+    app.select_card_by_id(card.id);
+    app.push_mode(AppMode::CardDetail);
+
+    app.handle_archive_card();
+    app.pop_mode();
+    force_animation_complete(&mut app, card.id);
+    app.handle_animation_tick();
+    app.reload_model();
+    app.prepare_frame();
+    warm_archived_card_markers(&mut app);
+
+    assert!(
+        app.model.archived_card_ids().contains(&card.id),
+        "d must archive the card"
+    );
+    assert!(
+        app.ctx.get_card(card.id).unwrap().is_some(),
+        "archive must not delete the card — it stays restorable in the store"
+    );
+}

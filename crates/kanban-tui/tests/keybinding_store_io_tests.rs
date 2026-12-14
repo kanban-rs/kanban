@@ -59,6 +59,7 @@ fn classify(action: &KeybindingAction) -> Purity {
         | ToggleBoardsSortOrder
         | ToggleTaskListView
         | SetCardPriority
+        | SetCardPoints
         | SetSelectedCardsPriority
         | ManageParents
         | ManageChildren

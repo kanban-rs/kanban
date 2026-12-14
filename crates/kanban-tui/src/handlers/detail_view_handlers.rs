@@ -3254,6 +3254,55 @@ mod tests {
         assert_no_banner(&app);
     }
 
+    #[test]
+    fn test_detail_assign_sprint_preselects_the_cards_current_sprint() {
+        // KAN-1822: the card list is loaded but the card detail was never
+        // fetched (the card lives only in the scoped column tier, not the
+        // per-id tier). The `a` shortcut must still preselect the card's
+        // current sprint.
+        let mut app = App::test_default();
+        let board = app.ctx.create_board("Board".into(), None).unwrap();
+        let column = app
+            .ctx
+            .create_column(board.id, "Todo".into(), None)
+            .unwrap();
+        let card = app
+            .ctx
+            .create_card(
+                board.id,
+                column.id,
+                "Card".into(),
+                CreateCardOptions::default(),
+            )
+            .unwrap();
+        let sprint = app.ctx.create_sprint(board.id, None, None).unwrap();
+        app.ctx.activate_sprint(sprint.id, Some(7)).unwrap();
+        app.ctx.assign_card_to_sprint(card.id, sprint.id).unwrap();
+        app.selection.active_board_id = Some(board.id);
+        app.selection.active_card_id = Some(card.id);
+        app.reload_model();
+        app.prepare_frame();
+
+        // The card is resolvable only through the scoped-tier fallback.
+        assert!(
+            app.model.card_id_status(card.id).is_not_loaded(),
+            "test precondition: the card must NOT be in the per-id tier"
+        );
+
+        app.handle_assign_sprint_shortcut();
+
+        assert!(matches!(
+            app.mode,
+            AppMode::Dialog(DialogMode::AssignCardToSprint)
+        ));
+        assert_eq!(
+            app.dialog_input.assign_sprint_picker.cursor_sprint_id(),
+            Some(sprint.id),
+            "the picker must open with the card's current sprint preselected"
+        );
+        assert_no_banner(&app);
+    }
+
     fn invalidate_cards_tier(app: &mut App) {
         let changed = app
             .model
