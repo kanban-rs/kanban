@@ -64,6 +64,7 @@ impl CorsPolicy {
                         header::IF_MATCH,
                         header::IF_NONE_MATCH,
                         HeaderName::from_static(crate::client_ident::CLIENT_ID_HEADER),
+                        HeaderName::from_static(crate::client_contract::CLIENT_VERSION_HEADER),
                     ])
                     .expose_headers([header::ETAG]),
             ),

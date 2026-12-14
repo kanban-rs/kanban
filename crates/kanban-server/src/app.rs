@@ -73,5 +73,10 @@ pub fn router_with(state: AppState, config: LayerConfig) -> Router {
     if let Some(cors) = config.cors.into_layer() {
         router = router.layer(cors);
     }
-    router.layer(TraceLayer::new_for_http()).with_state(state)
+    router
+        .layer(axum::middleware::from_fn(
+            crate::client_contract::resolve_client_contract,
+        ))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
 }
