@@ -21,7 +21,7 @@ use kanban_service::api::CardResponse;
 use kanban_service::api::{CardStatusDto, SortFieldDto, SortOrderDto};
 use kanban_service::api::{
     ChangeKind, CreateCardRequest, DeleteResponse, EntityType, MutationResponse, Page, PageParams,
-    UpdateCardRequest,
+    UpdateCardRequest, MAX_CARD_IDS_PER_REQUEST,
 };
 use kanban_service::{CardUpdate, KanbanError, KanbanOperations};
 use serde::Deserialize;
@@ -667,8 +667,39 @@ async fn lookup_cards(
     Ok(Json(cards.iter().map(CardResponse::from).collect()))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct CardIdsQuery {
+    #[serde(default, deserialize_with = "uuid_csv")]
+    pub ids: Option<HashSet<Uuid>>,
+}
+
+/// The full card of every named id that exists, live or archived, in
+/// ascending id order; ids that do not exist are omitted, never 404.
+async fn get_cards_by_ids(
+    State(state): State<AppState>,
+    Query(q): Query<CardIdsQuery>,
+) -> Result<Json<Vec<CardResponse>>, AppError> {
+    let mut ids: Vec<Uuid> = q.ids.unwrap_or_default().into_iter().collect();
+    if ids.len() > MAX_CARD_IDS_PER_REQUEST {
+        return Err(AppError::from(&KanbanError::validation(format!(
+            "at most {MAX_CARD_IDS_PER_REQUEST} ids per request, got {}",
+            ids.len()
+        ))));
+    }
+    ids.sort_unstable();
+    let guard = state.lock_session().await;
+    let mut cards = Vec::with_capacity(ids.len());
+    for id in ids {
+        if let Some(card) = card_current(&guard, id)? {
+            cards.push(card);
+        }
+    }
+    Ok(Json(cards))
+}
+
 pub fn flat_read_router() -> Router<AppState> {
     Router::new()
+        .route("/v1/cards", get(get_cards_by_ids))
         .route("/v1/cards/lookup", get(lookup_cards))
         .route("/v1/cards/{id}", get(get_card_flat))
 }
