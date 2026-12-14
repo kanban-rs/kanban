@@ -54,6 +54,7 @@ pub enum KeybindingAction {
     ClearCardSelection,
     SelectAllCards,
     SetCardPriority,
+    SetCardPoints,
     SetSelectedCardsPriority,
     Search,
     ShowHelp,
