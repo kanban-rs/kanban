@@ -6,7 +6,7 @@ use uuid::Uuid;
 /// One server-ordered, filtered list of a board's live cards. Sorted by the
 /// board's own sort, so the sort is not part of the key.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct CardWindowKey {
+pub struct CardListingKey {
     pub board_id: Uuid,
     /// `None` is the whole board (the flat view).
     pub column_id: Option<Uuid>,
@@ -16,7 +16,7 @@ pub struct CardWindowKey {
     pub search: Option<String>,
 }
 
-impl CardWindowKey {
+impl CardListingKey {
     pub fn new(
         board_id: Uuid,
         column_id: Option<Uuid>,
@@ -66,30 +66,30 @@ impl CardWindowKey {
     }
 }
 
-/// One page of a window: rows `(page - 1) * page_size .. page * page_size`.
+/// One page of a listing: rows `(page - 1) * page_size .. page * page_size`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct CardWindowPage {
-    pub key: CardWindowKey,
+pub struct CardListingPage {
+    pub key: CardListingKey,
     pub page: u32,
     pub page_size: u32,
 }
 
 /// What reading one page returned.
 #[derive(Debug, Clone)]
-pub struct CardWindowPageData {
+pub struct CardListingPageData {
     pub cards: Vec<Card>,
     pub total: usize,
 }
 
-/// The loaded prefix of a window.
+/// The loaded prefix of a listing.
 #[derive(Debug, Clone)]
-pub struct CardWindow {
+pub struct CardListing {
     pub cards: Vec<Card>,
     pub total: usize,
     pub page_size: u32,
 }
 
-impl CardWindow {
+impl CardListing {
     pub fn is_complete(&self) -> bool {
         self.cards.len() >= self.total
     }

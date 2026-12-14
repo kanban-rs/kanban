@@ -1,5 +1,5 @@
 use crate::{
-    ArchivedBoard, ArchivedCard, Board, Card, CardWindow, CardWindowKey, Column, DependencyGraph,
+    ArchivedBoard, ArchivedCard, Board, Card, CardListing, CardListingKey, Column, DependencyGraph,
     KanbanError, LoadState, Snapshot, Sprint,
 };
 use std::collections::{HashMap, HashSet};
@@ -53,14 +53,14 @@ pub struct Model {
     /// hold a moved card it names only the later write; `Model::invalidate`
     /// scans the tier itself to find every scope holding a card.
     scoped_card_index: HashMap<Uuid, Uuid>,
-    /// The loaded prefix of each server-ordered, filtered card window, keyed
-    /// by [`CardWindowKey`]. A window is what a column renders from until its
+    /// The loaded prefix of each server-ordered, filtered card listing, keyed
+    /// by [`CardListingKey`]. A listing is what a column renders from until its
     /// complete tier has loaded.
-    card_windows: HashMap<CardWindowKey, LoadState<CardWindow>>,
-    /// Reverse index from card id to every window holding it, so a card that
-    /// exists only in a loaded window stays findable by `card_by_id_state`
-    /// even when other windows holding the same card are dropped.
-    window_card_index: HashMap<Uuid, Vec<CardWindowKey>>,
+    card_listings: HashMap<CardListingKey, LoadState<CardListing>>,
+    /// Reverse index from card id to every listing holding it, so a card that
+    /// exists only in a loaded listing stays findable by `card_by_id_state`
+    /// even when other listings holding the same card are dropped.
+    listing_card_index: HashMap<Uuid, Vec<CardListingKey>>,
 }
 
 impl Default for Model {
@@ -84,8 +84,8 @@ impl Default for Model {
             sprints_by_board: HashMap::new(),
             archived_cards_by_board: HashMap::new(),
             scoped_card_index: HashMap::new(),
-            card_windows: HashMap::new(),
-            window_card_index: HashMap::new(),
+            card_listings: HashMap::new(),
+            listing_card_index: HashMap::new(),
         }
     }
 }
@@ -116,8 +116,8 @@ impl Model {
         self.sprints_by_id.clear();
         self.cards_by_column.clear();
         self.scoped_card_index.clear();
-        self.card_windows.clear();
-        self.window_card_index.clear();
+        self.card_listings.clear();
+        self.listing_card_index.clear();
         self.archived_cards_by_board.clear();
 
         self.absorb_archival_markers(
@@ -251,7 +251,7 @@ mod changed;
 mod collections;
 mod graph;
 mod invalidate;
-mod windows;
+mod listings;
 
 pub use changed::{DerivedProjections, ModelChanged, NoProjections};
 

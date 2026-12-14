@@ -97,7 +97,7 @@ impl Model {
             || !resolved.archived_cards.is_untouched()
             || !resolved.archived_boards.is_untouched()
             || !resolved.graph.is_not_loaded()
-            || !resolved.card_windows.is_empty();
+            || !resolved.card_listings.is_empty();
 
         let Collection {
             all: boards_all,
@@ -168,8 +168,8 @@ impl Model {
             self.graph = resolved.graph;
         }
 
-        for (page, state) in resolved.card_windows {
-            self.apply_card_window_page(page, state);
+        for (page, state) in resolved.card_listings {
+            self.apply_card_listing_page(page, state);
         }
 
         if boards_touched {
