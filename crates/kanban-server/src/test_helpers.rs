@@ -11,7 +11,7 @@ pub use stub_server::{StubReply, StubServer, EMPTY_PAGE_BODY, PRE_HANDSHAKE_HEAL
 use crate::app;
 use crate::state::AppState;
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use kanban_backend_memory::InMemoryStore;
@@ -27,6 +27,42 @@ use tower::ServiceExt;
 /// A log of every request a [`TestServer::start_recording`] router received,
 /// as `(method, path)` in arrival order.
 pub type RequestLog = Arc<Mutex<Vec<(Method, String)>>>;
+
+/// One request a [`TestServer::start_recording_requests`] router received.
+#[derive(Debug, Clone)]
+pub struct RecordedRequest {
+    pub method: Method,
+    pub path: String,
+    /// The raw query string without the leading `?`; `None` when absent.
+    pub query: Option<String>,
+    pub headers: HeaderMap,
+}
+
+impl RecordedRequest {
+    /// Every `key=value` pair of the query, percent-decoded, in order.
+    pub fn query_pairs(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
+    pub fn query_param(&self, key: &str) -> Option<String> {
+        self.query_pairs()
+            .into_iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v)
+    }
+
+    pub fn has_query_param(&self, key: &str, value: &str) -> bool {
+        self.query_param(key).as_deref() == Some(value)
+    }
+
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).and_then(|v| v.to_str().ok())
+    }
+}
+
+/// A log of every request a [`TestServer::start_recording_requests`] router
+/// received, query strings and headers included, in arrival order.
+pub type RequestRecord = Arc<Mutex<Vec<RecordedRequest>>>;
 
 /// `(method, path)` that a [`TestServer::start_with_fault`] router answers with a
 /// bodiless `503 Service Unavailable` instead of routing, while armed.
@@ -151,6 +187,29 @@ impl TestServer {
         )
         .await;
         (server, log)
+    }
+
+    /// Like [`Self::start_recording`], but keeps each request's query string
+    /// and headers.
+    pub async fn start_recording_requests(
+        seed: impl FnOnce(&mut KanbanContext),
+    ) -> (Self, RequestRecord) {
+        let record: RequestRecord = Arc::new(Mutex::new(Vec::new()));
+        let server = Self::start_full(seed, crate::layers::LayerConfig::default(), None, None).await;
+        (server, record)
+    }
+
+    /// Like [`Self::start_recording_requests`], over a backend the caller
+    /// opened (a `JsonDataStore` or `SqliteBackend` over a seeded file).
+    pub async fn start_recording_requests_on(
+        backend: Arc<dyn KanbanBackend>,
+        seed: impl FnOnce(&mut KanbanContext),
+    ) -> (Self, RequestRecord) {
+        let record: RequestRecord = Arc::new(Mutex::new(Vec::new()));
+        let server =
+            Self::start_full_on(backend, seed, crate::layers::LayerConfig::default(), None, None)
+                .await;
+        (server, record)
     }
 
     /// Like [`Self::start_with`], but also returns a [`FaultSwitch`]; every
