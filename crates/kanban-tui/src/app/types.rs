@@ -208,6 +208,7 @@ pub enum MigrationState {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardField {
     Title,
     Description,

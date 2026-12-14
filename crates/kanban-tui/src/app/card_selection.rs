@@ -1,4 +1,4 @@
-use super::{App, SprintTaskPanel};
+use super::{App, CardField, SprintTaskPanel};
 use kanban_domain::{
     partition_sprint_cards, sort_card_ids, Card, KanbanOperations, LoadState, SortField, SortOrder,
 };
@@ -55,6 +55,40 @@ impl App {
         self.selection
             .active_card_id
             .and_then(|id| self.model.card_by_id_state(id).loaded().copied().cloned())
+    }
+
+    /// What the external editor opens with for `field` of `card_id`. A title
+    /// comes from any loaded copy; a description only from the per-id copy.
+    /// `None` when that copy did not load: the editor must not open then.
+    pub fn editor_seed(&mut self, field: CardField, card_id: uuid::Uuid) -> Option<String> {
+        match field {
+            CardField::Title => self
+                .model
+                .card_by_id_state(card_id)
+                .loaded()
+                .map(|card| card.title.clone()),
+            CardField::Description => self
+                .card_with_description(card_id)
+                .map(|c| c.description.unwrap_or_default()),
+        }
+    }
+
+    /// The per-id copy of `card_id`, fetching it when it is not loaded yet.
+    ///
+    /// List reads may omit the description, so the copy that seeds the
+    /// description editor must come from this tier. `card_by_id_state` falls
+    /// back to the list copy, which over HTTP carries no description.
+    pub fn card_with_description(&mut self, card_id: uuid::Uuid) -> Option<Card> {
+        if !self.model.card_id_status(card_id).is_loaded() {
+            let mut scope = self.view_scope();
+            scope.card = Some(card_id);
+            self.populate(scope);
+        }
+        self.model
+            .card_id_status(card_id)
+            .loaded()
+            .copied()
+            .cloned()
     }
 
     /// Sets `active_card_id` to `id` if a card with that id exists in the
