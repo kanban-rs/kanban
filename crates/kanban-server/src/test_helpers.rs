@@ -41,7 +41,16 @@ pub struct RecordedRequest {
 impl RecordedRequest {
     /// Every `key=value` pair of the query, percent-decoded, in order.
     pub fn query_pairs(&self) -> Vec<(String, String)> {
-        Vec::new()
+        let Some(q) = &self.query else {
+            return Vec::new();
+        };
+        reqwest::Url::parse(&format!("http://recorded/?{q}"))
+            .map(|u| {
+                u.query_pairs()
+                    .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     pub fn query_param(&self, key: &str) -> Option<String> {
@@ -72,6 +81,15 @@ pub type FaultSwitch = Arc<Mutex<Option<(&'static str, String)>>>;
 enum FaultMode {
     UntilDisarmed,
     Once,
+}
+
+/// Which log (if any) the request-recording middleware writes to. One
+/// middleware serves both shapes; the enum keeps `start_recording`'s
+/// `(method, path)`-only contract and `start_recording_requests`'s full
+/// record from becoming near-duplicate closures.
+enum Recorder {
+    Paths(RequestLog),
+    Requests(RequestRecord),
 }
 
 /// Build an `AppState` over a fresh `JsonDataStore` at `path`, for the
@@ -182,7 +200,7 @@ impl TestServer {
         let server = Self::start_full(
             seed,
             crate::layers::LayerConfig::default(),
-            Some(log.clone()),
+            Some(Recorder::Paths(log.clone())),
             None,
         )
         .await;
@@ -195,7 +213,13 @@ impl TestServer {
         seed: impl FnOnce(&mut KanbanContext),
     ) -> (Self, RequestRecord) {
         let record: RequestRecord = Arc::new(Mutex::new(Vec::new()));
-        let server = Self::start_full(seed, crate::layers::LayerConfig::default(), None, None).await;
+        let server = Self::start_full(
+            seed,
+            crate::layers::LayerConfig::default(),
+            Some(Recorder::Requests(record.clone())),
+            None,
+        )
+        .await;
         (server, record)
     }
 
@@ -206,9 +230,14 @@ impl TestServer {
         seed: impl FnOnce(&mut KanbanContext),
     ) -> (Self, RequestRecord) {
         let record: RequestRecord = Arc::new(Mutex::new(Vec::new()));
-        let server =
-            Self::start_full_on(backend, seed, crate::layers::LayerConfig::default(), None, None)
-                .await;
+        let server = Self::start_full_on(
+            backend,
+            seed,
+            crate::layers::LayerConfig::default(),
+            Some(Recorder::Requests(record.clone())),
+            None,
+        )
+        .await;
         (server, record)
     }
 
@@ -245,7 +274,7 @@ impl TestServer {
     async fn start_full(
         seed: impl FnOnce(&mut KanbanContext),
         config: crate::layers::LayerConfig,
-        recorder: Option<RequestLog>,
+        recorder: Option<Recorder>,
         fault: Option<(FaultSwitch, FaultMode)>,
     ) -> Self {
         let backend: Arc<dyn KanbanBackend> = Arc::new(InMemoryStore::new());
@@ -287,7 +316,7 @@ impl TestServer {
         backend: Arc<dyn KanbanBackend>,
         seed: impl FnOnce(&mut KanbanContext),
         config: crate::layers::LayerConfig,
-        recorder: Option<RequestLog>,
+        recorder: Option<Recorder>,
         fault: Option<(FaultSwitch, FaultMode)>,
     ) -> Self {
         let mut ctx = KanbanContext::open(backend, AppConfig::default())
@@ -302,13 +331,27 @@ impl TestServer {
         let (shutdown_tx, shutdown_rx) = oneshot::channel();
         let router = app::router_with(state, config);
         let router = match recorder {
-            Some(log) => router.layer(middleware::from_fn(
+            Some(Recorder::Paths(log)) => router.layer(middleware::from_fn(
                 move |req: Request<Body>, next: Next| {
                     let log = log.clone();
                     async move {
                         log.lock()
                             .unwrap()
                             .push((req.method().clone(), req.uri().path().to_string()));
+                        next.run(req).await
+                    }
+                },
+            )),
+            Some(Recorder::Requests(record)) => router.layer(middleware::from_fn(
+                move |req: Request<Body>, next: Next| {
+                    let record = record.clone();
+                    async move {
+                        record.lock().unwrap().push(RecordedRequest {
+                            method: req.method().clone(),
+                            path: req.uri().path().to_string(),
+                            query: req.uri().query().map(|q| q.to_string()),
+                            headers: req.headers().clone(),
+                        });
                         next.run(req).await
                     }
                 },

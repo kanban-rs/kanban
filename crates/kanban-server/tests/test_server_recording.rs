@@ -66,7 +66,10 @@ async fn test_recorded_request_query_param_percent_decodes_values() {
 
     let resp = server
         .client()
-        .get(format!("{}/v1/boards?ids=a%2Cb&page_size=500", server.base_url()))
+        .get(format!(
+            "{}/v1/boards?ids=a%2Cb&page_size=500",
+            server.base_url()
+        ))
         .send()
         .await
         .unwrap();
