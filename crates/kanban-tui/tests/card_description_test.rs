@@ -1,6 +1,35 @@
-use kanban_domain::{CreateCardOptions, KanbanOperations};
+mod helpers;
+
+use helpers::CountingBackend;
+use kanban_domain::{CreateCardOptions, KanbanOperations, LoadState};
+use kanban_tui::app::mode::AppMode;
+use kanban_tui::app::CardField;
 use kanban_tui::components::build_description_lines;
 use kanban_tui::App;
+
+fn seed_card_with_description(
+    app: &mut App,
+    description: Option<&str>,
+) -> (uuid::Uuid, uuid::Uuid) {
+    let board = app.ctx.create_board("Test".to_string(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "Todo".to_string(), None)
+        .unwrap();
+    let card = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Task".to_string(),
+            CreateCardOptions {
+                description: description.map(|d| d.to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    (board.id, card.id)
+}
 
 #[test]
 fn test_card_description_appears_in_detail_view() {
@@ -218,4 +247,223 @@ fn test_card_with_empty_string_description_displays_placeholder() {
         "Empty string description should show 'No description' placeholder"
     );
     assert_eq!(lines[0].to_string(), "No description");
+}
+
+#[test]
+fn test_editing_the_description_of_a_list_loaded_card_opens_the_stores_description() {
+    let mut app = App::test_default();
+    let (board, card) = seed_card_with_description(&mut app, Some("real body"));
+
+    let (backend, _reads, ops) = CountingBackend::wrap_summary_lists(app.ctx.backend());
+    app.ctx.replace_backend(backend);
+    app.selection.active_board_id = Some(board);
+    app.reload_model();
+    ops.lock().unwrap().clear();
+
+    let list_copy_desc = app
+        .model
+        .card_by_id_state(card)
+        .loaded()
+        .map(|c| c.description.clone());
+    assert_eq!(
+        list_copy_desc,
+        Some(None),
+        "the list copy is loaded and the summary wrapper strips its description"
+    );
+    assert!(
+        matches!(app.model.card_id_status(card), LoadState::NotLoaded),
+        "the per-id tier has not been read yet"
+    );
+
+    app.selection.active_card_id = Some(card);
+    let mut opened: Vec<String> = Vec::new();
+    app.edit_card_field_with(CardField::Description, |_, seed| {
+        opened.push(seed.to_string());
+        Ok(None)
+    })
+    .unwrap();
+
+    assert_eq!(
+        opened,
+        vec!["real body".to_string()],
+        "the editor opens with the per-id description, not the list copy"
+    );
+    let get_card_reads = ops
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|op| op.method == "get_card")
+        .count();
+    assert_eq!(get_card_reads, 1, "exactly one per-id read");
+}
+
+#[test]
+fn test_editing_the_description_does_not_open_when_the_per_id_read_fails() {
+    let mut app = App::test_default();
+    let (board, card) = seed_card_with_description(&mut app, Some("real body"));
+
+    let backend = CountingBackend::wrap_summary_lists_failing(app.ctx.backend(), &["get_card"]);
+    app.ctx.replace_backend(backend);
+    app.selection.active_board_id = Some(board);
+    app.reload_model();
+
+    app.selection.active_card_id = Some(card);
+    let mut opened: Vec<String> = Vec::new();
+    app.edit_card_field_with(CardField::Description, |_, seed| {
+        opened.push(seed.to_string());
+        Ok(None)
+    })
+    .unwrap();
+
+    assert!(
+        opened.is_empty(),
+        "the editor must not open when the per-id read fails"
+    );
+    let banner = app
+        .ui_state
+        .banner
+        .as_ref()
+        .expect("an error banner is shown");
+    assert!(
+        banner.message.contains("has not loaded"),
+        "the banner names the not-loaded state, got: {}",
+        banner.message
+    );
+}
+
+#[test]
+fn test_editing_the_description_twice_reads_the_per_id_card_once() {
+    let mut app = App::test_default();
+    let (board, card) = seed_card_with_description(&mut app, Some("real body"));
+
+    let (backend, _reads, ops) = CountingBackend::wrap_summary_lists(app.ctx.backend());
+    app.ctx.replace_backend(backend);
+    app.selection.active_board_id = Some(board);
+    app.reload_model();
+    ops.lock().unwrap().clear();
+
+    app.selection.active_card_id = Some(card);
+    let mut opened: Vec<String> = Vec::new();
+    app.edit_card_field_with(CardField::Description, |_, seed| {
+        opened.push(seed.to_string());
+        Ok(None)
+    })
+    .unwrap();
+    app.edit_card_field_with(CardField::Description, |_, seed| {
+        opened.push(seed.to_string());
+        Ok(None)
+    })
+    .unwrap();
+
+    assert_eq!(
+        opened,
+        vec!["real body".to_string(), "real body".to_string()],
+        "both opens carry the description"
+    );
+    let get_card_reads = ops
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|op| op.method == "get_card")
+        .count();
+    assert_eq!(
+        get_card_reads, 1,
+        "the second open reuses the per-id copy; only one get_card"
+    );
+}
+
+#[test]
+fn test_editing_the_description_on_a_local_backend_opens_the_description() {
+    let mut app = App::test_default();
+    let (board, card) = seed_card_with_description(&mut app, Some("real body"));
+    app.selection.active_board_id = Some(board);
+    app.reload_model();
+
+    app.selection.active_card_id = Some(card);
+    let mut opened: Vec<String> = Vec::new();
+    app.edit_card_field_with(CardField::Description, |_, seed| {
+        opened.push(seed.to_string());
+        Ok(None)
+    })
+    .unwrap();
+
+    assert_eq!(opened, vec!["real body".to_string()]);
+}
+
+#[test]
+fn test_editing_the_description_of_a_card_without_one_opens_empty() {
+    let mut app = App::test_default();
+    let (board, card) = seed_card_with_description(&mut app, None);
+    app.selection.active_board_id = Some(board);
+    app.reload_model();
+
+    app.selection.active_card_id = Some(card);
+    let mut opened: Vec<String> = Vec::new();
+    app.edit_card_field_with(CardField::Description, |_, seed| {
+        opened.push(seed.to_string());
+        Ok(None)
+    })
+    .unwrap();
+
+    assert_eq!(
+        opened,
+        vec!["".to_string()],
+        "a card with no description still opens an empty editor"
+    );
+}
+
+#[test]
+fn test_editing_the_title_of_a_list_loaded_card_reads_no_per_id_card() {
+    let mut app = App::test_default();
+    let (board, card) = seed_card_with_description(&mut app, Some("real body"));
+
+    let (backend, _reads, ops) = CountingBackend::wrap_summary_lists(app.ctx.backend());
+    app.ctx.replace_backend(backend);
+    app.selection.active_board_id = Some(board);
+    app.reload_model();
+    ops.lock().unwrap().clear();
+
+    app.selection.active_card_id = Some(card);
+    let mut opened: Vec<String> = Vec::new();
+    app.edit_card_field_with(CardField::Title, |_, seed| {
+        opened.push(seed.to_string());
+        Ok(None)
+    })
+    .unwrap();
+
+    assert_eq!(
+        opened,
+        vec!["Task".to_string()],
+        "the title comes from the list copy"
+    );
+    let get_card_reads = ops
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|op| op.method == "get_card")
+        .count();
+    assert_eq!(get_card_reads, 0, "the title arm reads no per-id card");
+}
+
+#[test]
+fn test_card_detail_renders_the_stores_description_when_lists_carry_none() {
+    let mut app = App::test_default();
+    let (board, card) = seed_card_with_description(&mut app, Some("real body"));
+
+    let (backend, _reads, _ops) = CountingBackend::wrap_summary_lists(app.ctx.backend());
+    app.ctx.replace_backend(backend);
+    app.selection.active_board_id = Some(board);
+    app.reload_model();
+
+    app.selection.active_card_id = Some(card);
+    app.mode = AppMode::CardDetail;
+    app.refresh_view();
+    app.prepare_frame();
+    let rendered =
+        helpers::render_widget_to_string(120, 30, |frame| kanban_tui::ui::render(&mut app, frame));
+
+    assert!(
+        rendered.contains("real body"),
+        "the detail render must show the per-id description even when lists carry none"
+    );
 }

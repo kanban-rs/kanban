@@ -3,6 +3,7 @@ use crate::editor::edit_in_external_editor;
 use crate::events::EventHandler;
 use ratatui::{backend::CrosstermBackend, Terminal};
 use std::io;
+use std::path::PathBuf;
 
 impl App {
     pub fn edit_board_field(
@@ -83,61 +84,66 @@ impl App {
         event_handler: &EventHandler,
         field: CardField,
     ) -> io::Result<()> {
-        if let Some(active_id) = self.selection.active_card_id {
-            if let Some(card) = self.model.card_by_id_state(active_id).loaded().copied() {
-                let temp_dir = std::env::temp_dir();
-                let (temp_file, current_content) = match field {
-                    CardField::Title => {
-                        let temp_file = temp_dir.join(format!("kanban-card-{}-title.md", card.id));
-                        (temp_file, card.title.clone())
-                    }
-                    CardField::Description => {
-                        let temp_file =
-                            temp_dir.join(format!("kanban-card-{}-description.md", card.id));
-                        let content = card.description.as_deref().unwrap_or("").to_string();
-                        (temp_file, content)
-                    }
-                };
+        self.edit_card_field_with(field, |temp_file, seed| {
+            edit_in_external_editor(terminal, event_handler, temp_file, seed)
+        })
+    }
 
-                let card_id = card.id;
-                if let Some(new_content) =
-                    edit_in_external_editor(terminal, event_handler, temp_file, &current_content)?
-                {
-                    let updates = match field {
-                        CardField::Title => {
-                            if new_content.trim().is_empty() {
-                                None
-                            } else {
-                                Some(kanban_domain::CardUpdate {
-                                    title: Some(new_content.trim().to_string()),
-                                    ..Default::default()
-                                })
-                            }
-                        }
-                        CardField::Description => {
-                            let desc = if new_content.trim().is_empty() {
-                                kanban_domain::FieldUpdate::Clear
-                            } else {
-                                kanban_domain::FieldUpdate::Set(new_content)
-                            };
-                            Some(kanban_domain::CardUpdate {
-                                description: desc,
-                                ..Default::default()
-                            })
-                        }
-                    };
-                    if let Some(updates) = updates {
-                        let cmd = kanban_domain::commands::Command::Card(
-                            kanban_domain::commands::CardCommand::Update(
-                                kanban_domain::commands::UpdateCard { card_id, updates },
-                            ),
-                        );
-                        if let Err(e) = self.execute_command(cmd) {
-                            tracing::error!("Failed to update card: {}", e);
-                        }
-                        self.reload_model();
+    /// `edit_card_field` with the external editor injected: `open(temp_file,
+    /// seed)` returns the edited text, or `None` when nothing is saved.
+    #[doc(hidden)]
+    pub fn edit_card_field_with(
+        &mut self,
+        field: CardField,
+        open: impl FnOnce(PathBuf, &str) -> io::Result<Option<String>>,
+    ) -> io::Result<()> {
+        let Some(card_id) = self.selection.active_card_id else {
+            return Ok(());
+        };
+        let Some(seed) = self.editor_seed(field, card_id) else {
+            if matches!(field, CardField::Description) {
+                self.set_error("The card's description has not loaded; try again");
+            }
+            return Ok(());
+        };
+        let temp_file = std::env::temp_dir().join(match field {
+            CardField::Title => format!("kanban-card-{card_id}-title.md"),
+            CardField::Description => format!("kanban-card-{card_id}-description.md"),
+        });
+        if let Some(new_content) = open(temp_file, &seed)? {
+            let updates = match field {
+                CardField::Title => {
+                    if new_content.trim().is_empty() {
+                        None
+                    } else {
+                        Some(kanban_domain::CardUpdate {
+                            title: Some(new_content.trim().to_string()),
+                            ..Default::default()
+                        })
                     }
                 }
+                CardField::Description => {
+                    let desc = if new_content.trim().is_empty() {
+                        kanban_domain::FieldUpdate::Clear
+                    } else {
+                        kanban_domain::FieldUpdate::Set(new_content)
+                    };
+                    Some(kanban_domain::CardUpdate {
+                        description: desc,
+                        ..Default::default()
+                    })
+                }
+            };
+            if let Some(updates) = updates {
+                let cmd = kanban_domain::commands::Command::Card(
+                    kanban_domain::commands::CardCommand::Update(
+                        kanban_domain::commands::UpdateCard { card_id, updates },
+                    ),
+                );
+                if let Err(e) = self.execute_command(cmd) {
+                    tracing::error!("Failed to update card: {}", e);
+                }
+                self.reload_model();
             }
         }
         Ok(())

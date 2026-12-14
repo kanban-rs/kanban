@@ -1,4 +1,4 @@
-use super::{App, SprintTaskPanel};
+use super::{App, CardField, SprintTaskPanel};
 use kanban_domain::{
     partition_sprint_cards, sort_card_ids, Card, KanbanOperations, LoadState, SortField, SortOrder,
 };
@@ -55,6 +55,24 @@ impl App {
         self.selection
             .active_card_id
             .and_then(|id| self.model.card_by_id_state(id).loaded().copied().cloned())
+    }
+
+    /// What the external editor opens with for `field` of `card_id`. A title
+    /// comes from any loaded copy; a description only from the per-id copy.
+    /// `None` when that copy did not load: the editor must not open then.
+    pub fn editor_seed(&mut self, field: CardField, card_id: uuid::Uuid) -> Option<String> {
+        match field {
+            CardField::Title => self
+                .model
+                .card_by_id_state(card_id)
+                .loaded()
+                .map(|card| card.title.clone()),
+            CardField::Description => self
+                .model
+                .card_by_id_state(card_id)
+                .loaded()
+                .map(|c| c.description.clone().unwrap_or_default()),
+        }
     }
 
     /// Sets `active_card_id` to `id` if a card with that id exists in the
