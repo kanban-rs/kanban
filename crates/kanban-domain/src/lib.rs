@@ -9,6 +9,7 @@ pub mod capabilities;
 pub mod card;
 pub mod card_factory;
 pub mod card_lifecycle;
+pub mod card_window;
 pub mod column;
 pub mod column_factory;
 pub mod command_batch;
@@ -63,6 +64,7 @@ pub use card::{
     CreateCardOptions,
 };
 pub use card_factory::{CardRecord, NewCard};
+pub use card_window::{CardWindow, CardWindowKey, CardWindowPage, CardWindowPageData};
 pub use column::{Column, ColumnId, ColumnUpdate, DEFAULT_TEMPLATE_COLUMNS};
 pub use column_factory::{ColumnRecord, NewColumn};
 pub use counter_derivation::{
