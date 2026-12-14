@@ -664,3 +664,43 @@ fn test_sticky_header_switches_to_completed_ended_when_selecting_in_lower_sectio
         output
     );
 }
+
+#[test]
+fn test_dialog_shows_key_hints_for_select_assign_cancel() {
+    let fx = setup_app_with_sprints();
+    let mut app = fx.app;
+    open_assign_dialog(&mut app);
+    let output = render_dialog_to_string(&app);
+    assert!(
+        output.contains("Space: select | Enter: assign | Esc: cancel"),
+        "the assign dialog must show what Space, Enter, and Esc do; output:\n{}",
+        output
+    );
+}
+
+#[test]
+fn test_bulk_assign_dialog_shows_key_hints_for_select_assign_cancel() {
+    let fx = setup_app_with_sprints();
+    let mut app = fx.app;
+    let board = app.model.boards_state().loaded_or_empty()[0].clone();
+    let sprints = app
+        .model
+        .board_sprints_state(board.id)
+        .loaded()
+        .copied()
+        .unwrap_or(&[])
+        .to_vec();
+    app.multi_select.selected_cards.insert(fx.card_id);
+    app.dialog_input
+        .assign_sprint_picker
+        .reset_for_bulk_card_assignment(&sprints, &board, Utc::now());
+    app.mode = AppMode::Dialog(DialogMode::AssignMultipleCardsToSprint);
+    let output = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::ui::render(&mut app, frame);
+    });
+    assert!(
+        output.contains("Space: select | Enter: assign | Esc: cancel"),
+        "the bulk-assign dialog must show what Space, Enter, and Esc do; output:\n{}",
+        output
+    );
+}

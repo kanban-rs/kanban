@@ -5,6 +5,7 @@ use kanban_domain::LoadState;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Modifier, Style},
+    text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
 };
@@ -202,12 +203,23 @@ pub(crate) fn render_assign_multiple_cards_popup(app: &App, frame: &mut Frame) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .margin(2)
-        .constraints([Constraint::Length(1), Constraint::Min(0)])
+        .constraints([
+            Constraint::Length(1),
+            Constraint::Min(0),
+            Constraint::Length(1),
+        ])
         .split(inner);
 
     frame.render_widget(
         Paragraph::new("Select sprint:").style(Style::default().fg(Color::Yellow)),
         chunks[0],
+    );
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(
+            "Space: select | Enter: assign | Esc: cancel",
+            Style::default().fg(Color::DarkGray),
+        ))),
+        chunks[2],
     );
 
     let Some(board) = app.active_board() else {
