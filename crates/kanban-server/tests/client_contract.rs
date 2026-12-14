@@ -42,7 +42,10 @@ async fn probe_body(router: Router, headers: &[(&str, &str)]) -> String {
     for (k, v) in headers {
         builder = builder.header(*k, *v);
     }
-    let res = router.oneshot(builder.body(Body::empty()).unwrap()).await.unwrap();
+    let res = router
+        .oneshot(builder.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     let body = to_bytes(res.into_body(), usize::MAX).await.unwrap();
     String::from_utf8(body.to_vec()).unwrap()
 }
