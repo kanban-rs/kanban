@@ -67,7 +67,7 @@ impl HttpBackend {
                 .await?
                 .unwrap_or_default();
             Ok(resp.iter().map(card_from_response).collect())
-        })
+        })?
     }
 }
 
@@ -78,14 +78,14 @@ impl DataStore for HttpBackend {
                 .get_json_with_query("/v1/prefixes", &[("name", name)])
                 .await?;
             Ok(resp.as_ref().map(prefix_from_response))
-        })
+        })?
     }
 
     fn list_prefixes(&self) -> KanbanResult<Vec<Prefix>> {
         self.block_on(async {
             let resp: Vec<PrefixResponse> = self.get_json_list("/v1/prefixes").await?;
             Ok(resp.iter().map(prefix_from_response).collect())
-        })
+        })?
     }
 
     /// missing-route: no route creates or replaces a prefix directly.
@@ -110,14 +110,14 @@ impl DataStore for HttpBackend {
         self.block_on(async {
             let resp: Option<BoardResponse> = self.get_json(&format!("/v1/boards/{id}")).await?;
             Ok(resp.as_ref().map(board_from_response))
-        })
+        })?
     }
 
     fn list_boards(&self) -> KanbanResult<Vec<Board>> {
         self.block_on(async {
             let resp: Vec<BoardResponse> = self.get_json_list("/v1/boards").await?;
             Ok(resp.iter().map(board_from_response).collect())
-        })
+        })?
     }
 
     /// write-backstop-via-RemoteWrites: board writes route through `RemoteWrites`; this decline firing at all is a routing bug.
@@ -134,7 +134,7 @@ impl DataStore for HttpBackend {
         self.block_on(async {
             let resp: Option<ColumnResponse> = self.get_json(&format!("/v1/columns/{id}")).await?;
             Ok(resp.as_ref().map(column_from_response))
-        })
+        })?
     }
 
     fn list_columns_by_board(&self, board_id: Uuid) -> KanbanResult<Vec<Column>> {
@@ -148,7 +148,7 @@ impl DataStore for HttpBackend {
                 .get_json_list(&format!("/v1/boards/{board_id}/columns"))
                 .await?;
             Ok(resp.iter().map(column_from_response).collect())
-        })
+        })?
     }
 
     /// architecture-mismatch: a whole-workspace flat column read; this transport deliberately never grows that route.
@@ -168,7 +168,7 @@ impl DataStore for HttpBackend {
                     .then_with(|| a.id.cmp(&b.id))
             });
             Ok(columns)
-        })
+        })?
     }
 
     /// write-backstop-via-RemoteWrites: column writes route through `RemoteWrites`; this decline firing at all is a routing bug.
@@ -190,7 +190,7 @@ impl DataStore for HttpBackend {
         self.block_on(async {
             let resp: Option<CardResponse> = self.get_json(&format!("/v1/cards/{id}")).await?;
             Ok(resp.as_ref().map(card_from_response))
-        })
+        })?
     }
 
     fn list_all_cards(&self) -> KanbanResult<Vec<Card>> {
@@ -209,7 +209,7 @@ impl DataStore for HttpBackend {
                     .then_with(|| a.id.cmp(&b.id))
             });
             Ok(cards)
-        })
+        })?
     }
 
     fn list_cards_by_column(&self, column_id: Uuid) -> KanbanResult<Vec<Card>> {
@@ -228,7 +228,7 @@ impl DataStore for HttpBackend {
             let mut cards: Vec<Card> = resp.iter().map(card_from_response).collect();
             cards.sort_by_key(|c| c.position);
             Ok(cards)
-        })
+        })?
     }
 
     /// archived-family-gap: the server has no route filtering cards by
@@ -262,7 +262,7 @@ impl DataStore for HttpBackend {
             let mut cards: Vec<Card> = resp.iter().map(card_from_response).collect();
             cards.sort_by_key(|c| c.position);
             Ok(cards)
-        })
+        })?
     }
 
     /// count-methods-never-fake-O(1): no caller reaches this remotely; callers get their count
@@ -285,7 +285,7 @@ impl DataStore for HttpBackend {
                 )
                 .await?;
             Ok(resp.map(|r| r.count).unwrap_or(0))
-        })
+        })?
     }
 
     /// count-methods-never-fake-O(1): same as `count_cards_in_column`.
@@ -337,7 +337,7 @@ impl DataStore for HttpBackend {
         self.block_on(async {
             let resp: Option<CardResponse> = self.get_json(&format!("/v1/cards/{card_id}")).await?;
             Ok(resp.as_ref().and_then(archived_card_from_card_response))
-        })
+        })?
     }
 
     fn list_archived_cards(&self) -> KanbanResult<Vec<ArchivedCard>> {
@@ -351,7 +351,7 @@ impl DataStore for HttpBackend {
             }
             markers.sort_by_key(|m| m.metadata.archived_at);
             Ok(markers)
-        })
+        })?
     }
 
     fn list_archived_cards_by_board(&self, board_id: Uuid) -> KanbanResult<Vec<ArchivedCard>> {
@@ -365,7 +365,7 @@ impl DataStore for HttpBackend {
                 .get_json_list(&format!("/v1/boards/{board_id}/archived-cards"))
                 .await?;
             Ok(resp.iter().map(archived_card_from_response).collect())
-        })
+        })?
     }
 
     /// archived-family-gap: archiving happens via the card's own archive action server-side, not a direct marker insert.
@@ -388,7 +388,7 @@ impl DataStore for HttpBackend {
             let resp: Vec<ArchivedBoardResponse> =
                 self.get_json_list("/v1/archived-boards").await?;
             Ok(resp.iter().map(archived_board_from_response).collect())
-        })
+        })?
     }
 
     /// archived-family-gap: archiving happens via the board's own archive action server-side, not a direct marker insert.
@@ -413,7 +413,7 @@ impl DataStore for HttpBackend {
                 return Ok(None);
             };
             Ok(Some(self.sprint_with_pool(&resp).await?))
-        })
+        })?
     }
 
     fn list_sprints_by_board(&self, board_id: Uuid) -> KanbanResult<Vec<Sprint>> {
@@ -430,7 +430,7 @@ impl DataStore for HttpBackend {
                 .iter()
                 .map(|s| sprint_from_response(s, &board.sprint_names))
                 .collect())
-        })
+        })?
     }
 
     /// architecture-mismatch: a whole-workspace flat sprint read; this transport deliberately never grows that route.
@@ -464,7 +464,7 @@ impl DataStore for HttpBackend {
             }
             sprints.sort_by_key(|s| s.sprint_number);
             Ok(sprints)
-        })
+        })?
     }
 
     /// write-backstop-via-RemoteWrites: sprint writes route through `RemoteSprintWrites`; this decline firing at all is a routing bug.
@@ -490,7 +490,7 @@ impl DataStore for HttpBackend {
                     "get_graph (server has no /v1/graph route)",
                 )),
             }
-        })
+        })?
     }
 
     /// architecture-mismatch: graph writes route server-side, never through this trait method.

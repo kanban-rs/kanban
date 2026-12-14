@@ -102,7 +102,13 @@ mod tests {
 
         let result: kanban_domain::KanbanResult<Option<BoardResponse>> =
             tokio::task::spawn_blocking(move || {
-                backend.block_on(backend.get_json::<BoardResponse>("/v1/boards/not-a-uuid"))
+                // The outer Result is the runtime-flavor guard; a spawn_blocking
+                // thread carries no ambient runtime, so it cannot fire here.
+                backend
+                    .block_on(backend.get_json::<BoardResponse>("/v1/boards/not-a-uuid"))
+                    .expect(
+                        "no ambient runtime inside spawn_blocking; the flavor guard cannot fire",
+                    )
             })
             .await
             .unwrap();

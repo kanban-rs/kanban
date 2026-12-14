@@ -14,7 +14,7 @@ impl HttpBackend {
     fn post_card_mutation(&self, path: &str) -> KanbanResult<(Card, Invalidation)> {
         let resp: MutationResponse<CardResponse> = self.block_on(
             self.send_json_mutation::<(), MutationResponse<CardResponse>>(Method::POST, path, None),
-        )?;
+        )??;
         Ok((
             card_from_response(&resp.entity),
             Invalidation::from(&resp.invalidation),
@@ -28,7 +28,7 @@ impl HttpBackend {
     ) -> KanbanResult<(Card, Invalidation)> {
         let (path, req) = create_card_request(id, spec);
         let resp: MutationResponse<CardResponse> =
-            self.block_on(self.send_json_mutation(Method::POST, &path, Some(&req)))?;
+            self.block_on(self.send_json_mutation(Method::POST, &path, Some(&req)))??;
         Ok((
             card_from_response(&resp.entity),
             Invalidation::from(&resp.invalidation),
@@ -45,7 +45,7 @@ impl HttpBackend {
             Method::PATCH,
             &format!("/v1/cards/{id}"),
             Some(&req),
-        ))?;
+        ))??;
         Ok((
             card_from_response(&resp.entity),
             Invalidation::from(&resp.invalidation),
@@ -53,11 +53,12 @@ impl HttpBackend {
     }
 
     pub(crate) fn rw_delete_card(&self, id: Uuid) -> KanbanResult<Invalidation> {
-        let resp: DeleteResponse = self.block_on(self.send_json_mutation::<(), DeleteResponse>(
-            Method::DELETE,
-            &format!("/v1/cards/{id}"),
-            None,
-        ))?;
+        let resp: DeleteResponse =
+            self.block_on(self.send_json_mutation::<(), DeleteResponse>(
+                Method::DELETE,
+                &format!("/v1/cards/{id}"),
+                None,
+            ))??;
         Ok(Invalidation::from(&resp.invalidation))
     }
 
@@ -68,7 +69,7 @@ impl HttpBackend {
                 &format!("/v1/cards/{id}/archive"),
                 None,
             ),
-        )?;
+        )??;
         Ok(Invalidation::from(&resp.invalidation))
     }
 

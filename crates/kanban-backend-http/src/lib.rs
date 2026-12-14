@@ -143,9 +143,13 @@ impl HttpBackend {
     /// the calling thread, this blocks directly. Inside a multi-thread
     /// ambient runtime, it enters via `tokio::task::block_in_place` so the
     /// dedicated runtime can be driven without nesting. A current_thread
-    /// ambient runtime is rejected: it has no worker to hand off to, so
-    /// `block_in_place` deadlocks or panics.
-    pub(crate) fn block_on<F: std::future::Future>(&self, fut: F) -> F::Output {
+    /// ambient runtime is rejected with an error naming the required runtime
+    /// flavor: it has no worker to hand off to, so `block_in_place` would
+    /// deadlock.
+    pub(crate) fn block_on<F: std::future::Future>(
+        &self,
+        fut: F,
+    ) -> kanban_domain::KanbanResult<F::Output> {
         let runtime = self
             .runtime
             .as_ref()
@@ -153,11 +157,14 @@ impl HttpBackend {
         match tokio::runtime::Handle::try_current() {
             Ok(handle) => {
                 if handle.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
-                    panic!("HttpBackend requires a multi-threaded Tokio runtime (e.g. #[tokio::main]). The current_thread runtime is not supported because synchronous DataStore methods need to block on async HTTP I/O.");
+                    return Err(kanban_domain::KanbanError::Internal(
+                        "HttpBackend requires a multi-threaded Tokio runtime (e.g. #[tokio::main]). The current_thread runtime is not supported because synchronous DataStore methods need to block on async HTTP I/O."
+                            .to_string(),
+                    ));
                 }
-                tokio::task::block_in_place(|| runtime.block_on(fut))
+                Ok(tokio::task::block_in_place(|| runtime.block_on(fut)))
             }
-            Err(_) => runtime.block_on(fut),
+            Err(_) => Ok(runtime.block_on(fut)),
         }
     }
 
@@ -257,15 +264,24 @@ mod tests {
     ) -> kanban_domain::KanbanResult<()> {
         let backend = HttpBackend::new("http://example.com")?;
         let result = backend.block_on(async { 1 + 1 });
-        assert_eq!(result, 2);
+        assert_eq!(result?, 2);
         Ok(())
     }
 
     #[tokio::test(flavor = "current_thread")]
-    #[should_panic(expected = "HttpBackend requires a multi-threaded Tokio runtime")]
-    async fn test_block_on_inside_current_thread_runtime_panics_with_flavor_message() {
-        let backend = HttpBackend::new("http://example.com").unwrap();
-        let _ = backend.block_on(async { 1 + 1 });
+    async fn test_block_on_inside_current_thread_runtime_returns_an_error_naming_the_flavor(
+    ) -> kanban_domain::KanbanResult<()> {
+        let backend = HttpBackend::new("http://example.com")?;
+        let result = backend.block_on(async { 1 + 1 });
+        let err = result.expect_err(
+            "block_on under a current_thread runtime must return an error naming the required flavor, not panic",
+        );
+        let msg = err.to_string();
+        assert!(
+            msg.contains("multi-threaded Tokio runtime"),
+            "the error must name the required runtime flavor, got: {msg}"
+        );
+        Ok(())
     }
 
     #[test]
