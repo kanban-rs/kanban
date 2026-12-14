@@ -1422,6 +1422,7 @@ version = "0.13.2"
 dependencies = [
  "async-trait",
  "chrono",
+ "futures-util",
  "kanban-api",
  "kanban-backend",
  "kanban-core",
