@@ -231,7 +231,7 @@ async fn test_cors_origin_policy_allows_every_configured_request_header() {
         .header("access-control-request-method", "PATCH")
         .header(
             "access-control-request-headers",
-            "if-none-match, if-match, x-kanban-client-id",
+            "if-none-match, if-match, x-kanban-client-id, x-kanban-client-version",
         )
         .body(Body::empty())
         .unwrap();
@@ -248,6 +248,7 @@ async fn test_cors_origin_policy_allows_every_configured_request_header() {
         "if-match",
         "if-none-match",
         "x-kanban-client-id",
+        "x-kanban-client-version",
     ] {
         assert!(
             allow_headers.contains(name),

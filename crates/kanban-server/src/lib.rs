@@ -5,6 +5,7 @@
 
 pub mod app;
 pub mod capabilities;
+pub mod client_contract;
 pub mod client_ident;
 pub mod error;
 pub mod etag;
