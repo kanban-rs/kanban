@@ -72,3 +72,47 @@ impl EventHandler {
 pub fn should_quit(key: &KeyEvent) -> bool {
     matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q'))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn press_key(code: KeyCode) -> CrosstermEvent {
+        CrosstermEvent::Key(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    fn key_event(kind: KeyEventKind) -> CrosstermEvent {
+        CrosstermEvent::Key(KeyEvent {
+            code: KeyCode::Char('a'),
+            modifiers: KeyModifiers::NONE,
+            kind,
+            state: KeyEventState::NONE,
+        })
+    }
+
+    #[test]
+    fn test_classify_resize_event_maps_to_event_resize() {
+        assert_eq!(
+            classify_event(&CrosstermEvent::Resize(100, 30)),
+            Some(Event::Resize(100, 30))
+        );
+    }
+
+    #[test]
+    fn test_classify_non_press_key_is_dropped() {
+        assert_eq!(classify_event(&press_key(KeyCode::Char('a'))), Some(Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE))));
+        assert_eq!(classify_event(&key_event(KeyEventKind::Release)), None);
+        assert_eq!(classify_event(&key_event(KeyEventKind::Repeat)), None);
+    }
+
+    #[test]
+    fn test_classify_paste_is_ignored() {
+        assert_eq!(
+            classify_event(&CrosstermEvent::Paste("hello".to_string())),
+            None
+        );
+        assert_eq!(classify_event(&CrosstermEvent::FocusGained), None);
+        assert_eq!(classify_event(&CrosstermEvent::FocusLost), None);
+        assert_eq!(classify_event(&CrosstermEvent::Mouse(crossterm::event::MouseEvent::left(None, 1, 1))), None);
+    }
+}
