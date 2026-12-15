@@ -5,6 +5,7 @@ use crate::ui::load_state_body;
 use kanban_core::viewport::scroll_offset_to_keep_visible;
 use kanban_domain::LoadState;
 use kanban_view::filters::FilterDialogState;
+use kanban_view::sprint_assign_list::ordered_for_filter_dialog;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::Style,
@@ -88,13 +89,15 @@ fn render_filter_sprints_section(
         let board_sprints_view = app.board_sprints_view(board.id);
         match &board_sprints_view {
             LoadState::Loaded(board_sprints) => {
-                if board_sprints.is_empty() {
+                let ordered =
+                    ordered_for_filter_dialog(board_sprints, board.id, chrono::Utc::now());
+                if ordered.is_empty() {
                     sprint_lines.push(Line::from(Span::styled(
                         "  (no sprints available)",
                         label_text(),
                     )));
                 } else {
-                    for (idx, sprint) in board_sprints.iter().enumerate() {
+                    for (idx, sprint) in ordered.iter().enumerate() {
                         let is_selected = dialog_state
                             .filters
                             .selected_sprint_ids

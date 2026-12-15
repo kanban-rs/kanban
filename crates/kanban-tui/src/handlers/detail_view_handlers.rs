@@ -54,7 +54,7 @@ impl App {
         self.visible_board_columns(board_id).loaded_or_empty().len()
     }
 
-    fn enter_column_focus_at_top(&mut self, board_id: uuid::Uuid) {
+    fn enter_column_focus(&mut self, board_id: uuid::Uuid, select_last: bool) {
         if !self.visible_board_columns(board_id).is_loaded() {
             self.set_error("Columns are not loaded yet");
             return;
@@ -63,9 +63,14 @@ impl App {
         self.dialog_input
             .column_list
             .update_item_count(column_count);
-        self.dialog_input
-            .column_list
-            .set_selected_index((column_count > 0).then_some(0));
+        let selected = if column_count == 0 {
+            None
+        } else if select_last {
+            Some(column_count - 1)
+        } else {
+            Some(0)
+        };
+        self.dialog_input.column_list.set_selected_index(selected);
     }
 
     pub fn handle_card_detail_key(
@@ -505,7 +510,7 @@ impl App {
                                 if sprint_count == 0 || current_idx >= sprint_count - 1 {
                                     if self.visible_board_columns(board_id).is_loaded() {
                                         self.focus.board_focus = BoardFocus::Columns;
-                                        self.enter_column_focus_at_top(board_id);
+                                        self.enter_column_focus(board_id, false);
                                     } else {
                                         self.set_error("Columns are not loaded yet");
                                     }
@@ -552,7 +557,7 @@ impl App {
                         self.selection.sprint.set(Some(0));
                     } else if self.focus.board_focus == BoardFocus::Columns {
                         if let Some(board_id) = self.board_in_context().map(|b| b.id) {
-                            self.enter_column_focus_at_top(board_id);
+                            self.enter_column_focus(board_id, false);
                         }
                     }
                 }
@@ -606,7 +611,7 @@ impl App {
                     };
                     if self.focus.board_focus == BoardFocus::Columns {
                         if let Some(board_id) = self.board_in_context().map(|b| b.id) {
-                            self.enter_column_focus_at_top(board_id);
+                            self.enter_column_focus(board_id, true);
                         }
                     }
                 }
@@ -3254,6 +3259,55 @@ mod tests {
         assert_no_banner(&app);
     }
 
+    #[test]
+    fn test_detail_assign_sprint_preselects_the_cards_current_sprint() {
+        // KAN-1822: the card list is loaded but the card detail was never
+        // fetched (the card lives only in the scoped column tier, not the
+        // per-id tier). The `a` shortcut must still preselect the card's
+        // current sprint.
+        let mut app = App::test_default();
+        let board = app.ctx.create_board("Board".into(), None).unwrap();
+        let column = app
+            .ctx
+            .create_column(board.id, "Todo".into(), None)
+            .unwrap();
+        let card = app
+            .ctx
+            .create_card(
+                board.id,
+                column.id,
+                "Card".into(),
+                CreateCardOptions::default(),
+            )
+            .unwrap();
+        let sprint = app.ctx.create_sprint(board.id, None, None).unwrap();
+        app.ctx.activate_sprint(sprint.id, Some(7)).unwrap();
+        app.ctx.assign_card_to_sprint(card.id, sprint.id).unwrap();
+        app.selection.active_board_id = Some(board.id);
+        app.selection.active_card_id = Some(card.id);
+        app.reload_model();
+        app.prepare_frame();
+
+        // The card is resolvable only through the scoped-tier fallback.
+        assert!(
+            app.model.card_id_status(card.id).is_not_loaded(),
+            "test precondition: the card must NOT be in the per-id tier"
+        );
+
+        app.handle_assign_sprint_shortcut();
+
+        assert!(matches!(
+            app.mode,
+            AppMode::Dialog(DialogMode::AssignCardToSprint)
+        ));
+        assert_eq!(
+            app.dialog_input.assign_sprint_picker.cursor_sprint_id(),
+            Some(sprint.id),
+            "the picker must open with the card's current sprint preselected"
+        );
+        assert_no_banner(&app);
+    }
+
     fn invalidate_cards_tier(app: &mut App) {
         let changed = app
             .model
@@ -3482,6 +3536,28 @@ mod tests {
 
         assert_eq!(app.focus.board_focus, BoardFocus::Sprints);
         assert_eq!(app.selection.sprint.get(), Some(1));
+    }
+
+    #[test]
+    fn test_column_focus_from_name_section_up_lands_on_last_column() {
+        let mut app = App::test_default();
+        seed_board_with_columns(&mut app, 3);
+
+        app.focus.board_focus = BoardFocus::Name;
+
+        app.handle_board_detail_navigation_key(KeyCode::Char('k'));
+
+        assert_eq!(
+            app.focus.board_focus,
+            BoardFocus::Columns,
+            "up from the Name section must wrap into the Columns section"
+        );
+        assert_eq!(
+            app.dialog_input.column_list.get_selected_index(),
+            Some(2),
+            "the wrap enters Columns from above, so it must land on the last column"
+        );
+        assert_no_banner(&app);
     }
 }
 

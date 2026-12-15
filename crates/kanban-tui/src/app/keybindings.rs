@@ -1,4 +1,4 @@
-use super::{App, AppMode, Focus};
+use super::{App, AppMode, DialogMode, Focus};
 use crate::events::EventHandler;
 use ratatui::{backend::CrosstermBackend, Terminal};
 use std::io;
@@ -189,6 +189,7 @@ impl App {
             KeybindingAction::ClearCardSelection => self.handle_clear_card_selection(),
             KeybindingAction::SelectAllCards => self.handle_select_all_cards_in_view(),
             KeybindingAction::SetCardPriority => self.handle_set_card_priority_key(),
+            KeybindingAction::SetCardPoints => self.open_dialog(DialogMode::SetCardPoints),
             KeybindingAction::SetSelectedCardsPriority => self.handle_set_selected_cards_priority(),
             KeybindingAction::Search => {
                 if self.focus.active == Focus::Cards {

@@ -1,6 +1,6 @@
 # kanban-mcp
 
-Model Context Protocol (MCP) server for kanban project management. Provides 47 tools covering boards, columns, cards, card relations (parent/child), sprints, bulk operations, import/export, and undo/redo.
+Model Context Protocol (MCP) server for kanban project management. Provides 53 tools covering boards, columns, cards, card labels, card relations (parent/child), sprints, bulk operations, import/export, and undo/redo.
 
 ## Architecture
 
@@ -116,14 +116,27 @@ Most tool inputs accept either an opaque UUID or a friendlier reference, resolve
 
 | Tool | Description | Required params | Optional params |
 |------|-------------|-----------------|-----------------|
-| `tool_create_card` | Create a new card in a column | `board: String`, `column: String`, `title: String` | `description`, `priority` (low/medium/high/critical), `points: u8`, `due_date` (YYYY-MM-DD or RFC 3339) |
-| `tool_list_cards` | List cards with filters. Returns `CardSummary` (title, status, priority, points — use tool_get_card for full detail). | — | `board`, `column`, `sprint`, `status`, `archived`, `sort` (points/priority/created_at/updated_at/due_date/status/position/default), `order` (asc/desc), `page: u32`, `page_size: u32` |
+| `tool_create_card` | Create a new card in a column | `board: String`, `column: String`, `title: String` | `description`, `priority` (low/medium/high/critical), `points: u8`, `due_date` (YYYY-MM-DD or RFC 3339), `labels: Vec<String>` |
+| `tool_list_cards` | List cards with filters. Returns `CardSummary` (title, status, priority, points — use tool_get_card for full detail). | — | `board`, `column`, `sprint`, `status`, `archived`, `labels` (card must carry ALL listed labels), `sort` (points/priority/created_at/updated_at/due_date/status/position/default), `order` (asc/desc), `page: u32`, `page_size: u32` |
 | `tool_get_card` | Get card by UUID or identifier (e.g. `KAN-5`). Returns list if ambiguous. | `card: String` | — |
-| `tool_update_card` | Update card properties | `card: String` | `title`, `description`, `priority`, `status` (todo/in_progress/blocked/done), `points: u8`, `due_date`, `clear_due_date: bool` |
+| `tool_update_card` | Update card properties | `card: String` | `title`, `description`, `priority`, `status` (todo/in_progress/blocked/done), `points: u8`, `due_date`, `clear_due_date: bool`, `labels: Vec<String>`, `clear_labels: bool` |
 | `tool_move_card` | Move card to a different column | `card: String`, `column: String` | `position: i32` |
 | `tool_archive_card` | Archive a card (restorable) | `card: String` | — |
 | `tool_restore_card` | Restore an archived card | `card: String` | `column: String` |
 | `tool_delete_card` | Delete a card permanently | `card: String` | — |
+
+### Labels (6 tools)
+
+| Tool | Description | Required params | Optional params |
+|------|-------------|-----------------|-----------------|
+| `tool_upsert_label` | Create or update a label in the global registry (upsert by exact, case-sensitive name) | `name: String` | `color` (CSS-style, e.g. `'#ff0000'` or `'red'`), `description` |
+| `tool_list_labels` | List all labels in the global registry | — | `page: u32`, `page_size: u32` |
+| `tool_get_label` | Get a label by its exact name (case-sensitive) | `name: String` | — |
+| `tool_delete_label` | Delete a label from the registry by exact name (case-sensitive) | `name: String` | — |
+| `tool_assign_label_to_cards` | Add a label to multiple cards; auto-registers the label if it does not exist yet | `label_name: String`, `card_ids: Vec<String>` (UUIDs or identifiers, e.g. `['KAN-1', '42']`) | — |
+| `tool_remove_label_from_cards` | Remove a label from multiple cards; the label itself stays in the registry | `label_name: String`, `card_ids: Vec<String>` (UUIDs or identifiers, e.g. `['KAN-1', '42']`) | — |
+
+Labels are global (not per-board) and identified by their exact, case-sensitive name.
 
 ### Card–Sprint (2 tools)
 

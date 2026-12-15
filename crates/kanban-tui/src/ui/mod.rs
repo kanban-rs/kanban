@@ -42,6 +42,10 @@ fn render_save_error_bar(msg: &str, frame: &mut Frame, area: Rect) {
 }
 
 pub fn render(app: &mut App, frame: &mut Frame) {
+    // Tracked in every mode (not just Help) so the main loop's resize
+    // fallback in `size_changed` compares against the real last frame.
+    app.view.last_frame_area = frame.area();
+
     // Check if we're in Help mode and render underlying view
     let is_help_mode = matches!(app.mode, AppMode::Help(_));
 
@@ -173,7 +177,6 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             AppMode::Settings => render_settings_view(app, frame, frame.area()),
             _ => main_view::render_main(app, frame, frame.area()),
         }
-        app.view.last_frame_area = frame.area();
         crate::components::render_help_popup(app, frame);
     }
 

@@ -68,31 +68,16 @@ impl KeybindingProvider for CardDetailProvider {
         ];
 
         // Only show edit keybinding for editable panels
-        match self.focus {
-            CardFocus::Title | CardFocus::Metadata | CardFocus::Description => {
-                bindings.push(Keybinding::new(
-                    "e",
-                    "edit",
-                    "Edit current panel",
-                    KeybindingAction::EditCard,
-                ));
-            }
-            CardFocus::Parents => {
-                bindings.push(Keybinding::new(
-                    "r",
-                    "set parents",
-                    "Manage parent cards",
-                    KeybindingAction::ManageParents,
-                ));
-            }
-            CardFocus::Children => {
-                bindings.push(Keybinding::new(
-                    "R",
-                    "set children",
-                    "Manage child cards",
-                    KeybindingAction::ManageChildren,
-                ));
-            }
+        if matches!(
+            self.focus,
+            CardFocus::Title | CardFocus::Metadata | CardFocus::Description
+        ) {
+            bindings.push(Keybinding::new(
+                "e",
+                "edit",
+                "Edit current panel",
+                KeybindingAction::EditCard,
+            ));
         }
 
         // Always show these bindings
@@ -138,6 +123,18 @@ impl KeybindingProvider for CardDetailProvider {
                 "assign",
                 "Assign task to sprint",
                 KeybindingAction::AssignToSprint,
+            ),
+            Keybinding::new(
+                "p",
+                "points",
+                "Set card points",
+                KeybindingAction::SetCardPoints,
+            ),
+            Keybinding::new(
+                "P",
+                "priority",
+                "Set card priority",
+                KeybindingAction::SetCardPriority,
             ),
             Keybinding::new("u", "undo", "Undo last action", KeybindingAction::Undo),
             Keybinding::new(

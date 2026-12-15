@@ -5331,6 +5331,29 @@ mod version_and_help_tests {
         );
     }
 
+    // KAN-1798: the labels feature must stay discoverable from the CLI help —
+    // the docs gap that let the feature ship undocumented.
+    #[test]
+    fn test_help_exposes_labels() {
+        let dir = tempdir().unwrap();
+        for subcommand in [
+            vec!["card", "create", "--help"],
+            vec!["card", "update", "--help"],
+            vec!["card", "list", "--help"],
+        ] {
+            let output = kanban_no_config(dir.path())
+                .args(&subcommand)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{subcommand:?} must succeed");
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                stdout.contains("--labels"),
+                "{subcommand:?} help must expose the --labels flag"
+            );
+        }
+    }
+
     // Real argument errors continue to be treated as errors.
     #[test]
     fn test_unknown_flag_still_errors_to_stderr() {

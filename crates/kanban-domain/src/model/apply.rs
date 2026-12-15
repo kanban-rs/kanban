@@ -96,7 +96,8 @@ impl Model {
             || !resolved.sprints.is_untouched()
             || !resolved.archived_cards.is_untouched()
             || !resolved.archived_boards.is_untouched()
-            || !resolved.graph.is_not_loaded();
+            || !resolved.graph.is_not_loaded()
+            || !resolved.card_listings.is_empty();
 
         let Collection {
             all: boards_all,
@@ -165,6 +166,10 @@ impl Model {
 
         if !resolved.graph.is_not_loaded() {
             self.graph = resolved.graph;
+        }
+
+        for (page, state) in resolved.card_listings {
+            self.apply_card_listing_page(page, state);
         }
 
         if boards_touched {

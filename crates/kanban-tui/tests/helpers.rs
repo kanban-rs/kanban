@@ -48,6 +48,7 @@ pub struct CountingBackend {
     ops: ReadOpLog,
     failing: Arc<Mutex<HashSet<&'static str>>>,
     instance_id: Uuid,
+    strip_list_descriptions: bool,
 }
 
 impl CountingBackend {
@@ -65,6 +66,7 @@ impl CountingBackend {
             ops: ops.clone(),
             failing: Arc::new(Mutex::new(HashSet::new())),
             instance_id: id,
+            strip_list_descriptions: false,
         });
         (backend, reads, ops)
     }
@@ -83,6 +85,7 @@ impl CountingBackend {
             ops: Arc::new(Mutex::new(Vec::new())),
             failing: Arc::new(Mutex::new(failing)),
             instance_id: Uuid::nil(),
+            strip_list_descriptions: false,
         })
     }
 
@@ -98,6 +101,40 @@ impl CountingBackend {
             ops: Arc::new(Mutex::new(Vec::new())),
             failing: Arc::new(Mutex::new(failing)),
             instance_id: Uuid::nil(),
+            strip_list_descriptions: false,
+        })
+    }
+
+    /// Wrap `inner` so every list read behaves like a post-A3 server talking
+    /// to a versioned client: it clears `description` on each card it returns.
+    /// The per-id `get_card` tier still returns the full card.
+    pub fn wrap_summary_lists(inner: Arc<dyn KanbanBackend>) -> WrappedBackend {
+        let reads = Arc::new(AtomicUsize::new(0));
+        let ops: ReadOpLog = Arc::new(Mutex::new(Vec::new()));
+        let backend: Arc<dyn KanbanBackend> = Arc::new(Self {
+            inner,
+            reads: reads.clone(),
+            ops: ops.clone(),
+            failing: Arc::new(Mutex::new(HashSet::new())),
+            instance_id: Uuid::nil(),
+            strip_list_descriptions: true,
+        });
+        (backend, reads, ops)
+    }
+
+    /// Like [`Self::wrap_summary_lists`], but every method in `methods` fails.
+    pub fn wrap_summary_lists_failing(
+        inner: Arc<dyn KanbanBackend>,
+        methods: &[&'static str],
+    ) -> Arc<dyn KanbanBackend> {
+        let failing: HashSet<&'static str> = methods.iter().copied().collect();
+        Arc::new(Self {
+            inner,
+            reads: Arc::new(AtomicUsize::new(0)),
+            ops: Arc::new(Mutex::new(Vec::new())),
+            failing: Arc::new(Mutex::new(failing)),
+            instance_id: Uuid::nil(),
+            strip_list_descriptions: true,
         })
     }
 
@@ -111,6 +148,22 @@ impl CountingBackend {
             return Err(KanbanError::Database(format!("injected fault: {method}")));
         }
         Ok(())
+    }
+
+    /// When this backend simulates a post-A3 server, every list read drops the
+    /// description; the per-id `get_card` tier keeps it.
+    fn strip_desc(&self, cards: Vec<Card>) -> Vec<Card> {
+        if self.strip_list_descriptions {
+            cards
+                .into_iter()
+                .map(|mut card| {
+                    card.description = None;
+                    card
+                })
+                .collect()
+        } else {
+            cards
+        }
     }
 }
 
@@ -177,6 +230,7 @@ impl DataStore for CountingBackend {
     }
     fn get_card(&self, id: Uuid) -> KanbanResult<Option<Card>> {
         self.record("get_card", vec![id]);
+        self.fault("get_card")?;
         self.inner.get_card(id)
     }
     fn list_all_cards(&self) -> KanbanResult<Vec<Card>> {
@@ -187,15 +241,18 @@ impl DataStore for CountingBackend {
     fn list_cards_by_column(&self, column_id: Uuid) -> KanbanResult<Vec<Card>> {
         self.record("list_cards_by_column", vec![column_id]);
         self.fault("list_cards_by_column")?;
-        self.inner.list_cards_by_column(column_id)
+        let cards = self.inner.list_cards_by_column(column_id)?;
+        Ok(self.strip_desc(cards))
     }
     fn list_cards_by_sprint(&self, sprint_id: Uuid) -> KanbanResult<Vec<Card>> {
         self.record("list_cards_by_sprint", vec![sprint_id]);
-        self.inner.list_cards_by_sprint(sprint_id)
+        let cards = self.inner.list_cards_by_sprint(sprint_id)?;
+        Ok(self.strip_desc(cards))
     }
     fn list_cards_by_columns(&self, column_ids: &[Uuid]) -> KanbanResult<Vec<Card>> {
         self.record("list_cards_by_columns", column_ids.to_vec());
-        self.inner.list_cards_by_columns(column_ids)
+        let cards = self.inner.list_cards_by_columns(column_ids)?;
+        Ok(self.strip_desc(cards))
     }
     fn list_cards_by_column_filtered(
         &self,
@@ -203,8 +260,10 @@ impl DataStore for CountingBackend {
         archived: kanban_domain::ArchivedFilter,
     ) -> KanbanResult<Vec<Card>> {
         self.record("list_cards_by_column_filtered", vec![column_id]);
-        self.inner
-            .list_cards_by_column_filtered(column_id, archived)
+        let cards = self
+            .inner
+            .list_cards_by_column_filtered(column_id, archived)?;
+        Ok(self.strip_desc(cards))
     }
     fn count_cards_in_column(&self, column_id: Uuid) -> KanbanResult<usize> {
         self.record("count_cards_in_column", vec![column_id]);
