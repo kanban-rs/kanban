@@ -19,7 +19,8 @@ use crate::conversions::{
 use crate::HttpBackend;
 use kanban_api::{
     ArchivedBoardResponse, ArchivedCardResponse, BoardResponse, CardCountResponse, CardResponse,
-    ColumnResponse, PrefixResponse, SprintResponse,
+    ColumnResponse, PrefixResponse, SprintResponse, CARD_LIST_INCLUDE_DESCRIPTION,
+    CARD_LIST_INCLUDE_PARAM,
 };
 use kanban_domain::{
     ArchivedBoard, ArchivedCard, Board, Card, Column, DataStore, DependencyGraph, KanbanError,
@@ -198,7 +199,10 @@ impl DataStore for HttpBackend {
             let mut cards: Vec<Card> = Vec::new();
             for board_id in self.all_board_ids().await? {
                 let resp: Vec<CardResponse> = self
-                    .get_json_list(&format!("/v1/boards/{board_id}/cards"))
+                    .get_json_list_with_query(
+                        &format!("/v1/boards/{board_id}/cards"),
+                        &[(CARD_LIST_INCLUDE_PARAM, CARD_LIST_INCLUDE_DESCRIPTION)],
+                    )
                     .await?;
                 cards.extend(resp.iter().map(card_from_response));
             }

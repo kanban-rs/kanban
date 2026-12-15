@@ -17,5 +17,6 @@ pub use v1::{
     RelatedEdgeDto, RelatesKindDto, ReorderColumnRequest, ReplaceBoardRequest, ReplaceCardRequest,
     ReplaceColumnRequest, ReplaceSprintRequest, SeverityDto, SortFieldDto, SortOrderDto,
     SprintResponse, SprintStatusDto, TaskListViewDto, UpdateBoardRequest, UpdateCardRequest,
-    UpdateColumnRequest, UpdateSprintRequest, UpsertLabelRequest, CLIENT_ID_HEADER,
+    UpdateColumnRequest, UpdateSprintRequest, UpsertLabelRequest, CARD_LIST_INCLUDE_DESCRIPTION,
+    CARD_LIST_INCLUDE_PARAM, CLIENT_ID_HEADER,
 };
