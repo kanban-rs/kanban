@@ -20,7 +20,10 @@
     # actually does it).
     # https://github.com/NixOS/nixpkgs/pull/594918/files
     # https://github.com/r-ryantm/nixpkgs/2d19b0a28b545d659162a28fea72ac31ac19710f/pkgs/by-name/ka/kanban/package.nix
-    kanban-0-13-1 = pkgs.rustPlatform.buildRustPackage (finalAttrs: {
+    # `doCheck` selects the variant: `true` reproduces nixpkgs' derivation
+    # exactly (its kanban has doCheck on, so the full test suite runs — the
+    # slow part), `false` keeps build+install only for the fast PR signal.
+    mkKanban = doCheck: pkgs.rustPlatform.buildRustPackage (finalAttrs: {
       pname = "kanban";
       version = "0.13.1";
 
@@ -38,6 +41,8 @@
 
       cargoHash = "sha256-VwEGSk2WEWdaCbVia7KbnopJlByLkFGfVwDAK87ILfc=";
 
+      inherit doCheck;
+
       meta = {
         description = "Terminal-based project management solution";
         homepage = "https://kanban.rs";
@@ -48,6 +53,13 @@
       };
     });
   in {
-    packages."aarch64-darwin".default = kanban-0-13-1;
+    packages."aarch64-darwin" = {
+      # Full fidelity: nixpkgs' derivation verbatim, doCheck on (~40 min).
+      default = mkKanban true;
+      # Fast PR signal: same src/toolchain, build+install only, no test
+      # suite (~5 min). The suite is also the flake source (the Dec 15
+      # scheduled run hung on mockall in checkPhase until the 2h timeout).
+      build-only = mkKanban false;
+    };
   };
 }
