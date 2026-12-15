@@ -8,12 +8,11 @@ on:
     - cron: "0 6 * * 1"
   pull_request:
     branches: [ develop, master ]
-    # The build fetches the pinned v0.13.1 tarball and nixpkgs' own toolchain,
-    # so it is insensitive to this repo's source; only the job definition and
-    # nixpkgs drift (caught by the weekly schedule) can change its outcome.
-    paths:
-      - ".github/ci/nixpkgs-kanban-0131/**"
-      - ".github/workflows/macos-cross-check.yml"
+    # No paths filter: the check must be visible on every PR into master (the
+    # release PRs) so the aarch64-darwin signal is a merge-time fact, not just
+    # a weekly one. The build fetches the pinned tarball and nixpkgs' own
+    # toolchain, so runs on source-only PRs are input-identical; the weekly
+    # schedule still catches nixpkgs drift between PRs.
 
 concurrency:
   group: macos-cross-check-${{ github.ref }}-${{ github.event.pull_request.number || 'push' }}
