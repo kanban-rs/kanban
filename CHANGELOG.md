@@ -5,6 +5,57 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-15 ([#1006](https://github.com/kanban-rs/kanban/pull/1006))
+
+### KAN-1738 Testserver Request Record (2026-12-15)
+
+`TestServer` gains a `start_recording_requests` / `start_recording_requests_on` recording mode that keeps each request's query string and headers (`RecordedRequest`, `RequestRecord`), so wire tests can assert what an HTTP client actually sent instead of only counting requests (KAN-1738)
+
+### KAN-1743 Description Editor Per Id (2026-12-15)
+
+Fix the card description editor seeding from the column-list copy, which over
+HTTP carries no description. The editor now opens from the per-id card copy,
+fetching it when the per-id tier has not loaded yet, and refuses to open with a
+"has not loaded" banner when that read does not land, instead of opening an
+empty editor whose save or quit would clear the real description.
+
+### KAN-1753 Card Listing Tier (2026-12-15)
+
+Add a server-ordered card-listing tier to the domain `Model`: `CardListingKey`/`CardListingPage`/`CardListing` types, a `card_listings` tier with a `listing_card_index` reverse index, `card_by_id_state` listing fallback, and page folding semantics (page 1 replaces, aligned later pages append with dedup, complete unfiltered column listings promote into `cards_by_column`, stale listings retained out on filter/search change).
+
+### KAN-1785 Sprint Assign Hints (2026-12-15)
+
+The assign-to-sprint dialogs (single card and bulk) now show a `Space: select | Enter: assign | Esc: cancel` hint line, so the outcome of each key is discoverable instead of trial-and-error (KAN-1785)
+
+### KAN-1790 Sprint Filter Order (2026-12-15)
+
+The filter dialog's sprint list now uses the same order as the assign-to-sprint dialog: Active/Planning sprints first, then Completed/Ended, each by sprint number descending, with Cancelled sprints omitted; the key handler toggles the sprint shown on each row (KAN-1790)
+
+### KAN-1798 Labels Docs (2026-12-15)
+
+Card labels are now documented: the README Features section gains a labels bullet (per-card labels at create/update, `--clear-labels`, the repeatable AND-semantics `kanban card list --labels` filter, and the global `kanban label` registry), and the MCP README tool reference gains a Labels (6 tools) section with the corrected 53-tool count and the `labels` params on the card tools (KAN-1798)
+
+### KAN-1801 Column Focus Wrap (2026-12-15)
+
+In board detail, pressing Up from the Name section now wraps into the Columns section on the last column instead of the first, mirroring the other up-navigation boundaries (KAN-1801)
+
+### KAN-1809 Block On Error (2026-12-15)
+
+`HttpBackend::block_on` returns a `KanbanError` instead of panicking when called under a `current_thread` ambient runtime
+
+- The runtime-flavor guard now returns `KanbanError::Internal` naming the required "multi-threaded Tokio runtime" instead of panicking, so binaries built with `#[tokio::main(flavor = "current_thread")]` get a recoverable error on every sync DataStore call (KAN-1809)
+- `block_on`'s signature is now `KanbanResult<F::Output>`; all call sites thread the new error with `?` — never `unwrap`
+- The `should_panic` flavor test is replaced by `test_block_on_inside_current_thread_runtime_returns_an_error_naming_the_flavor`, which passes in dev and release
+
+### KAN-1822 Card Detail Keybindings (2026-12-15)
+
+The Card Detail keybinding help no longer shows duplicate `r`/`R` rows on the Parents/Children focus, and now lists `p` (set points) and `P` (set priority), which the view binds but never advertised (KAN-1822)
+
+### KAN-1848 Fix Tui Handle Terminal Resize Events So The Ui Redraws On Window Resize (2026-12-15)
+
+Handle terminal resize events so the TUI redraws on window resize
+
+
 ## [0.13.2] - 2026-12-13 ([#979](https://github.com/kanban-rs/kanban/pull/979))
 
 ### KAN-1813 Rework The Landing Page And Correct Its Claims (2026-12-13)

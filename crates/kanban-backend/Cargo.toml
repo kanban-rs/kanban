@@ -14,10 +14,10 @@ name = "kanban_backend"
 path = "src/lib.rs"
 
 [dependencies]
-kanban-api = { path = "../kanban-api", version = "^0.13" }
-kanban-core = { path = "../kanban-core", version = "^0.13" }
-kanban-domain = { path = "../kanban-domain", version = "^0.13" }
-kanban-persistence = { path = "../kanban-persistence", version = "^0.13" }
+kanban-api = { path = "../kanban-api", version = "^0.14" }
+kanban-core = { path = "../kanban-core", version = "^0.14" }
+kanban-domain = { path = "../kanban-domain", version = "^0.14" }
+kanban-persistence = { path = "../kanban-persistence", version = "^0.14" }
 async-trait.workspace = true
 uuid.workspace = true
 chrono.workspace = true
