@@ -2,10 +2,19 @@ use crossterm::event::{self, Event as CrosstermEvent, KeyCode, KeyEvent, KeyEven
 use std::time::Duration;
 use tokio::sync::mpsc;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Key(KeyEvent),
+    Resize(u16, u16),
     Tick,
+}
+
+pub fn classify_event(ev: &CrosstermEvent) -> Option<Event> {
+    match ev {
+        CrosstermEvent::Key(key) if key.kind == KeyEventKind::Press => Some(Event::Key(*key)),
+        CrosstermEvent::Resize(width, height) => Some(Event::Resize(*width, *height)),
+        _ => None,
+    }
 }
 
 pub struct EventHandler {
@@ -31,21 +40,28 @@ impl EventHandler {
                         break;
                     }
                     _ = tokio::time::sleep(Duration::from_millis(16)) => {
-                        let mut had_key = false;
+                        let mut had_activity = false;
                         while event::poll(Duration::from_millis(0)).unwrap_or(false) {
-                            if let Ok(CrosstermEvent::Key(key)) = event::read() {
-                                tracing::trace!(code = ?key.code, kind = ?key.kind, modifiers = ?key.modifiers, "raw key event");
-                                if key.kind != KeyEventKind::Press {
-                                    continue;
-                                }
+                            if let Ok(raw) = event::read() {
+                                if let Some(ev) = classify_event(&raw) {
+                                    match &ev {
+                                        Event::Key(key) => {
+                                            tracing::trace!(code = ?key.code, kind = ?key.kind, modifiers = ?key.modifiers, "raw key event");
+                                        }
+                                        Event::Resize(width, height) => {
+                                            tracing::trace!(width, height, "terminal resize event");
+                                        }
+                                        Event::Tick => {}
+                                    }
 
-                                had_key = true;
-                                if tx.send(Event::Key(key)).is_err() {
-                                    break;
+                                    had_activity = true;
+                                    if tx.send(ev).is_err() {
+                                        break;
+                                    }
                                 }
                             }
                         }
-                        if !had_key && tx.send(Event::Tick).is_err() {
+                        if !had_activity && tx.send(Event::Tick).is_err() {
                             break;
                         }
                     }
@@ -76,6 +92,7 @@ pub fn should_quit(key: &KeyEvent) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crossterm::event::{KeyEventState, KeyModifiers};
 
     fn press_key(code: KeyCode) -> CrosstermEvent {
         CrosstermEvent::Key(KeyEvent::new(code, KeyModifiers::NONE))
@@ -100,7 +117,13 @@ mod tests {
 
     #[test]
     fn test_classify_non_press_key_is_dropped() {
-        assert_eq!(classify_event(&press_key(KeyCode::Char('a'))), Some(Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE))));
+        assert_eq!(
+            classify_event(&press_key(KeyCode::Char('a'))),
+            Some(Event::Key(KeyEvent::new(
+                KeyCode::Char('a'),
+                KeyModifiers::NONE
+            )))
+        );
         assert_eq!(classify_event(&key_event(KeyEventKind::Release)), None);
         assert_eq!(classify_event(&key_event(KeyEventKind::Repeat)), None);
     }
@@ -113,6 +136,14 @@ mod tests {
         );
         assert_eq!(classify_event(&CrosstermEvent::FocusGained), None);
         assert_eq!(classify_event(&CrosstermEvent::FocusLost), None);
-        assert_eq!(classify_event(&CrosstermEvent::Mouse(crossterm::event::MouseEvent::left(None, 1, 1))), None);
+        assert_eq!(
+            classify_event(&CrosstermEvent::Mouse(crossterm::event::MouseEvent {
+                kind: crossterm::event::MouseEventKind::Down(crossterm::event::MouseButton::Left),
+                column: 1,
+                row: 1,
+                modifiers: KeyModifiers::NONE,
+            })),
+            None
+        );
     }
 }

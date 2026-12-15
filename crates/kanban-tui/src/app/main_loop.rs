@@ -65,6 +65,15 @@ impl App {
                     self.needs_redraw = false;
                 }
 
+                // Fallback for terminals where the resize event was lost
+                // (e.g. not delivered through the event pipe): one size()
+                // syscall per iteration catches any geometry drift.
+                if let Ok(size) = terminal.size() {
+                    if size_changed(self.view.last_frame_area, (size.width, size.height)) {
+                        self.needs_redraw = true;
+                    }
+                }
+
                 tokio::select! {
                     Some(event) = events.next() => {
                         match event {
@@ -85,6 +94,9 @@ impl App {
                                                 break;
                                             }
                                         }
+                                        Event::Resize(width, height) => {
+                                            self.handle_resize(width, height);
+                                        }
                                         Event::Tick => {
                                             saw_tick = true;
                                         }
@@ -99,6 +111,9 @@ impl App {
                                         }
                                     }
                                 }
+                            }
+                            Event::Resize(width, height) => {
+                                self.handle_resize(width, height);
                             }
                             Event::Tick => {
                                 if !self.animation.animating.is_empty() {
@@ -327,6 +342,21 @@ impl App {
         restore_terminal(&mut terminal)?;
         Ok(())
     }
+}
+
+impl App {
+    /// Marks the frame for a redraw after the terminal geometry changed.
+    /// ratatui's autoresize and the view layer re-derive geometry from
+    /// `frame.area()` at draw time, so the flag is the only effect needed.
+    pub fn handle_resize(&mut self, _width: u16, _height: u16) {
+        self.needs_redraw = true;
+    }
+}
+
+/// True when the terminal's current size differs from the area rendered in
+/// the last frame (width and height only; origin is irrelevant).
+pub fn size_changed(last: ratatui::layout::Rect, current: (u16, u16)) -> bool {
+    last.width != current.0 || last.height != current.1
 }
 
 fn setup_terminal() -> Result<Terminal<CrosstermBackend<io::Stdout>>, io::Error> {

@@ -56,6 +56,7 @@ mod input_router;
 mod keybindings;
 mod lifecycle;
 mod main_loop;
+pub use main_loop::size_changed;
 mod mode_stack;
 mod query;
 mod reload_watch;
