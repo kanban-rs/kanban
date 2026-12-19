@@ -18,4 +18,5 @@ pub use v1::{
     ReplaceColumnRequest, ReplaceSprintRequest, SeverityDto, SortFieldDto, SortOrderDto,
     SprintResponse, SprintStatusDto, TaskListViewDto, UpdateBoardRequest, UpdateCardRequest,
     UpdateColumnRequest, UpdateSprintRequest, UpsertLabelRequest, CLIENT_ID_HEADER,
+    CLIENT_VERSION_HEADER,
 };
