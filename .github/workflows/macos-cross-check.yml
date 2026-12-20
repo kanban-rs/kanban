@@ -3,7 +3,12 @@ name: macOS Cross-Check
 # Reproduce the nixpkgs aarch64-darwin build failure from this repo.
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      sandbox:
+        description: "Enable the Nix sandbox (reproduces the nixpkgs-review aarch64-darwin environment, sandbox = true)"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 6 * * 1"
   pull_request:
@@ -81,7 +86,15 @@ jobs:
             ATTR="packages.aarch64-darwin.build-only"
           fi
           echo "Building $ATTR"
+          NIX_OPTS=()
+          if [ "${{ inputs.sandbox }}" = "true" ]; then
+            # The nixpkgs-review aarch64-darwin runners build with sandbox =
+            # true; macOS' sandbox-exec denies network bind, which is what
+            # makes the 127.0.0.1-listener tests fail there with EPERM.
+            NIX_OPTS+=(--option sandbox true)
+          fi
           nix build \
+            "${NIX_OPTS[@]}" \
             --show-trace \
             --print-build-logs \
             .github/ci/nixpkgs-kanban-0131#$ATTR
