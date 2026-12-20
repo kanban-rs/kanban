@@ -41,6 +41,12 @@
 
       cargoHash = "sha256-VwEGSk2WEWdaCbVia7KbnopJlByLkFGfVwDAK87ILfc=";
 
+      # Experiment: the nixpkgs-standard escape hatch for test suites that
+      # need loopback under the darwin sandbox. If this turns the sandboxed
+      # repro green, the real fix is this attribute in nixpkgs' package.nix,
+      # not a repo-side test refactor.
+      __darwinAllowLocalNetworking = true;
+
       inherit doCheck;
 
       meta = {
