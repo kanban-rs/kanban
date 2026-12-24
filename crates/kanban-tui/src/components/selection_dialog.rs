@@ -58,7 +58,14 @@ impl SelectionDialog for PriorityDialog {
             })
             .collect();
 
-        render_selection_popup_with_list_items(frame, "Set Priority", items, 30, 40);
+        render_selection_popup_with_list_items(
+            frame,
+            "Set Priority",
+            items,
+            30,
+            40,
+            app.accent_styles(),
+        );
     }
 }
 
@@ -108,7 +115,7 @@ impl SelectionDialog for BulkPriorityDialog {
             .collect();
 
         let title = format!("Set Priority ({} cards)", self.count);
-        render_selection_popup_with_list_items(frame, &title, items, 35, 40);
+        render_selection_popup_with_list_items(frame, &title, items, 35, 40, app.accent_styles());
     }
 }
 
@@ -158,6 +165,7 @@ impl SelectionDialog for SortFieldDialog {
             50,
             app.highlight_bg(),
             app.text_styles(),
+            app.accent_styles(),
         );
     }
 }
@@ -213,6 +221,7 @@ impl SelectionDialog for BoardSortFieldDialog {
             50,
             app.highlight_bg(),
             app.text_styles(),
+            app.accent_styles(),
         );
     }
 }
@@ -437,6 +446,13 @@ impl SelectionDialog for ColumnDefaultStatusDialog {
             })
             .collect();
 
-        render_selection_popup_with_list_items(frame, "Set Default Status", items, 30, 40);
+        render_selection_popup_with_list_items(
+            frame,
+            "Set Default Status",
+            items,
+            30,
+            40,
+            app.accent_styles(),
+        );
     }
 }

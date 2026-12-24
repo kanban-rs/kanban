@@ -6,16 +6,8 @@ pub fn ended_marker() -> Style {
     Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
 }
 
-pub fn focused_border() -> Style {
-    Style::default().fg(FOCUSED_BORDER)
-}
-
 pub fn insert_border() -> Style {
     Style::default().fg(INSERT_BORDER)
-}
-
-pub fn unfocused_border() -> Style {
-    Style::default().fg(UNFOCUSED_BORDER)
 }
 
 pub fn deleted_view_focused_border() -> Style {

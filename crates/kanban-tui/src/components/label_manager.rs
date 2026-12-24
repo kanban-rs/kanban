@@ -97,7 +97,7 @@ pub fn render_manage_labels_popup(app: &App, frame: &mut Frame) {
     let outer_block = Block::default()
         .title("Labels")
         .borders(Borders::ALL)
-        .border_style(focused_border())
+        .border_style(app.accent_styles().focused)
         .style(popup_bg());
     let inner_rect = outer_block.inner(area);
     frame.render_widget(outer_block, area);
@@ -184,10 +184,10 @@ fn render_section(
         if insert_mode {
             insert_border()
         } else {
-            focused_border()
+            app.accent_styles().focused
         }
     } else {
-        unfocused_border()
+        app.accent_styles().unfocused
     };
     let title_style = if focused {
         bold_highlight()

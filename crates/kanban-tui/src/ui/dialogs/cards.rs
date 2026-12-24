@@ -73,7 +73,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
             Block::default()
                 .borders(Borders::ALL)
                 .border_style(if title_focused {
-                    crate::theme::focused_border()
+                    app.accent_styles().focused
                 } else {
                     unfocused_border
                 }),
@@ -122,7 +122,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
         let picker_block = Block::default()
             .borders(Borders::ALL)
             .border_style(if sprint_focused {
-                crate::theme::focused_border()
+                app.accent_styles().focused
             } else {
                 unfocused_border
             });

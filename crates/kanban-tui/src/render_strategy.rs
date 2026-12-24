@@ -343,7 +343,8 @@ impl RenderStrategy for SinglePanelRenderer {
 
         let mut panel_config = PanelConfig::new(title.clone())
             .with_focus_indicator(title)
-            .focused(app.focus.active == crate::app::Focus::Cards);
+            .focused(app.focus.active == crate::app::Focus::Cards)
+            .with_accent(app.accent_styles());
 
         if *app.get_base_mode() == crate::app::AppMode::ArchivedCardsView
             && app.focus.active == crate::app::Focus::Cards
@@ -374,7 +375,8 @@ impl RenderStrategy for MultiPanelRenderer {
 
                     let panel_config = PanelConfig::new("Tasks")
                         .with_focus_indicator("Tasks [2]")
-                        .focused(app.focus.active == crate::app::Focus::Cards);
+                        .focused(app.focus.active == crate::app::Focus::Cards)
+                        .with_accent(app.accent_styles());
 
                     let content = Paragraph::new(lines).block(panel_config.block());
                     frame.render_widget(content, area);
@@ -519,7 +521,8 @@ impl RenderStrategy for MultiPanelRenderer {
 
                     let mut panel_config = PanelConfig::new(title.as_str())
                         .with_focus_indicator(title.as_str())
-                        .focused(app.focus.active == crate::app::Focus::Cards && is_focused_column);
+                        .focused(app.focus.active == crate::app::Focus::Cards && is_focused_column)
+                        .with_accent(app.accent_styles());
 
                     if *app.get_base_mode() == crate::app::AppMode::ArchivedCardsView
                         && is_focused_column
@@ -540,7 +543,8 @@ impl RenderStrategy for MultiPanelRenderer {
 
             let panel_config = PanelConfig::new("Tasks")
                 .with_focus_indicator("Tasks [2]")
-                .focused(app.focus.active == crate::app::Focus::Cards);
+                .focused(app.focus.active == crate::app::Focus::Cards)
+                .with_accent(app.accent_styles());
 
             let content = Paragraph::new(lines).block(panel_config.block());
             frame.render_widget(content, area);

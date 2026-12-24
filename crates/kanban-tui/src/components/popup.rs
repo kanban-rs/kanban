@@ -1,4 +1,4 @@
-use crate::theme::{focused_border, popup_bg, TextStyles};
+use crate::theme::{popup_bg, AccentStyles, TextStyles};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     widgets::{Block, Borders, Clear, Paragraph},
@@ -110,6 +110,7 @@ pub fn render_popup_with_block(
     title: &str,
     width_percent: u16,
     height_percent: u16,
+    accent: AccentStyles,
 ) -> Rect {
     let area = centered_rect(width_percent, height_percent, frame.area());
 
@@ -118,7 +119,7 @@ pub fn render_popup_with_block(
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)
-        .border_style(focused_border())
+        .border_style(accent.focused)
         .style(popup_bg());
 
     let inner = block.inner(area);

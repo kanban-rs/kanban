@@ -42,7 +42,8 @@ pub(super) fn render_board_detail_view(app: &mut App, frame: &mut Frame, area: R
 fn render_board_name_field(app: &App, board: &kanban_domain::Board, frame: &mut Frame, area: Rect) {
     let name_config = FieldSectionConfig::new("Project Name")
         .with_focus_indicator("Project Name [1]")
-        .focused(app.focus.board_focus == BoardFocus::Name);
+        .focused(app.focus.board_focus == BoardFocus::Name)
+        .with_accent(app.accent_styles());
     let name = Paragraph::new(board.name.clone())
         .style(bold_highlight())
         .block(name_config.block());
@@ -57,7 +58,8 @@ fn render_board_description_field(
 ) {
     let desc_config = FieldSectionConfig::new("Description")
         .with_focus_indicator("Description [2]")
-        .focused(app.focus.board_focus == BoardFocus::Description);
+        .focused(app.focus.board_focus == BoardFocus::Description)
+        .with_accent(app.accent_styles());
     let desc_lines = if let Some(desc_text) = &board.description {
         crate::markdown_renderer::render_markdown(desc_text)
     } else {
@@ -78,7 +80,8 @@ fn render_board_settings_section(
 ) {
     let settings_config = FieldSectionConfig::new("Settings")
         .with_focus_indicator("Settings [3]")
-        .focused(app.focus.board_focus == BoardFocus::Settings);
+        .focused(app.focus.board_focus == BoardFocus::Settings)
+        .with_accent(app.accent_styles());
 
     let text_styles = app.text_styles();
     let mut settings_lines = vec![
@@ -160,7 +163,8 @@ fn render_board_sprints_list(
 
     let sprints_config = FieldSectionConfig::new("Sprints")
         .with_focus_indicator("Sprints [4]")
-        .focused(app.focus.board_focus == BoardFocus::Sprints);
+        .focused(app.focus.board_focus == BoardFocus::Sprints)
+        .with_accent(app.accent_styles());
 
     let mut sprint_lines = vec![];
 
@@ -261,7 +265,8 @@ fn render_board_columns_list(
 
     let columns_config = FieldSectionConfig::new("Columns")
         .with_focus_indicator("Columns [5]")
-        .focused(app.focus.board_focus == BoardFocus::Columns);
+        .focused(app.focus.board_focus == BoardFocus::Columns)
+        .with_accent(app.accent_styles());
 
     let mut column_lines = vec![];
 
