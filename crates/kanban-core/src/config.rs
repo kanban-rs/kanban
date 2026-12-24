@@ -138,6 +138,20 @@ impl AppConfig {
             .collect()
     }
 
+    /// Resets every color key — background highlight, primary and secondary
+    /// text colors, focused and unfocused accent colors — to `None`, which the
+    /// TUI resolves to the built-in default. This is the single source of
+    /// truth for the color-key set (the same set [`invalid_color_values`
+    /// reports]); the service-layer `reset_all_colors` and the TUI reset
+    /// action both build on it. Non-color keys are left untouched.
+    pub fn clear_all_colors(&mut self) {
+        self.background_highlight = None;
+        self.primary_text_color = None;
+        self.secondary_text_color = None;
+        self.focused_accent_color = None;
+        self.unfocused_accent_color = None;
+    }
+
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
     /// string never fails deserialization of the rest of the file.
     pub fn primary_text_color(&self) -> Option<crate::HexColor> {
@@ -701,6 +715,48 @@ mod tests {
             "a valid key must not be reported"
         );
         assert!(invalid[0].1.contains("#RRGGBB"), "error names the format");
+    }
+
+    #[test]
+    fn test_clear_all_colors_resets_every_color_key() {
+        let mut config = AppConfig {
+            background_highlight: Some("#2E3440".into()),
+            primary_text_color: Some("#D8DEE9".into()),
+            secondary_text_color: Some("#A0A0A0".into()),
+            focused_accent_color: Some("#FF0000".into()),
+            unfocused_accent_color: Some("#00FF00".into()),
+            ..Default::default()
+        };
+
+        config.clear_all_colors();
+
+        assert_eq!(config.background_highlight, None);
+        assert_eq!(config.primary_text_color, None);
+        assert_eq!(config.secondary_text_color, None);
+        assert_eq!(config.focused_accent_color, None);
+        assert_eq!(config.unfocused_accent_color, None);
+        assert!(
+            config.invalid_color_values().is_empty(),
+            "a cleared config reports no invalid color values"
+        );
+    }
+
+    #[test]
+    fn test_clear_all_colors_leaves_non_color_keys_untouched() {
+        let mut config = AppConfig {
+            background_highlight: Some("#2E3440".into()),
+            focused_accent_color: Some("#FF0000".into()),
+            default_card_prefix: Some("feat".into()),
+            storage_backend: Some("sqlite".into()),
+            ..Default::default()
+        };
+
+        config.clear_all_colors();
+
+        assert_eq!(config.background_highlight, None);
+        assert_eq!(config.focused_accent_color, None);
+        assert_eq!(config.default_card_prefix.as_deref(), Some("feat"));
+        assert_eq!(config.storage_backend.as_deref(), Some("sqlite"));
     }
 
     #[test]
