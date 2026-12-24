@@ -25,3 +25,67 @@ pub fn text_styles(config: &AppConfig) -> TextStyles {
             .unwrap_or(LABEL_TEXT)),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::colors::{LABEL_TEXT, NORMAL_TEXT};
+    use ratatui::style::Color;
+
+    #[test]
+    fn test_text_styles_falls_back_to_built_in_defaults_when_unset() {
+        let styles = text_styles(&AppConfig::default());
+        assert_eq!(styles.normal, Style::default().fg(NORMAL_TEXT));
+        assert_eq!(styles.secondary, Style::default().fg(LABEL_TEXT));
+    }
+
+    #[test]
+    fn test_text_styles_uses_the_configured_normal_color() {
+        let config = AppConfig {
+            text_color: Some("#D8DEE9".to_string()),
+            ..Default::default()
+        };
+        let styles = text_styles(&config);
+        assert_eq!(
+            styles.normal,
+            Style::default().fg(Color::Rgb(0xD8, 0xDE, 0xE9))
+        );
+        assert_eq!(styles.secondary, Style::default().fg(LABEL_TEXT));
+    }
+
+    #[test]
+    fn test_text_styles_uses_the_configured_secondary_color() {
+        let config = AppConfig {
+            secondary_text_color: Some("#a0a0a0".to_string()),
+            ..Default::default()
+        };
+        let styles = text_styles(&config);
+        assert_eq!(
+            styles.secondary,
+            Style::default().fg(Color::Rgb(0xA0, 0xA0, 0xA0))
+        );
+        assert_eq!(styles.normal, Style::default().fg(NORMAL_TEXT));
+    }
+
+    #[test]
+    fn test_text_styles_falls_back_independently_for_invalid_values() {
+        for raw in ["blue", "#2E3", "2E3440", ""] {
+            let config = AppConfig {
+                text_color: Some(raw.to_string()),
+                secondary_text_color: Some(raw.to_string()),
+                ..Default::default()
+            };
+            let styles = text_styles(&config);
+            assert_eq!(
+                styles.normal,
+                Style::default().fg(NORMAL_TEXT),
+                "expected normal fallback for {raw:?}"
+            );
+            assert_eq!(
+                styles.secondary,
+                Style::default().fg(LABEL_TEXT),
+                "expected secondary fallback for {raw:?}"
+            );
+        }
+    }
+}

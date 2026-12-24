@@ -133,4 +133,33 @@ mod tests {
              to its own location would delete or overwrite that real file"
         );
     }
+
+    #[test]
+    fn test_text_styles_accessor_resolves_from_app_config() {
+        let mut app = App::test_default();
+        let default_styles = app.text_styles();
+        assert_eq!(
+            default_styles.normal,
+            ratatui::style::Style::default().fg(ratatui::style::Color::White)
+        );
+        assert_eq!(
+            default_styles.secondary,
+            ratatui::style::Style::default().fg(ratatui::style::Color::DarkGray)
+        );
+
+        app.app_config.text_color = Some("#D8DEE9".to_string());
+        app.app_config.secondary_text_color = Some("#A0A0A0".to_string());
+        let styles = app.text_styles();
+        assert_eq!(
+            styles.normal,
+            ratatui::style::Style::default().fg(ratatui::style::Color::Rgb(0xD8, 0xDE, 0xE9))
+        );
+        assert_eq!(
+            styles.secondary,
+            ratatui::style::Style::default().fg(ratatui::style::Color::Rgb(0xA0, 0xA0, 0xA0))
+        );
+
+        app.app_config.text_color = Some("blue".to_string());
+        assert_eq!(app.text_styles().normal, default_styles.normal);
+    }
 }
