@@ -10,6 +10,13 @@ pub struct TextStyles {
     pub secondary: Style,
 }
 
+/// The built-in default text styles, independent of any configuration.
+/// Mirrors [`super::default_highlight_background`]; borders and other
+/// built-in chrome pin to it so configured colors never leak into them.
+pub fn default_text_styles() -> TextStyles {
+    text_styles(&AppConfig::default())
+}
+
 /// Pure resolution of the configured text colors against [`AppConfig`]:
 /// unset, empty, or invalid values fall back to the built-in defaults
 /// (`NORMAL_TEXT` / `LABEL_TEXT`), exactly like [`super::highlight_background`].
@@ -31,6 +38,23 @@ mod tests {
     use super::*;
     use crate::theme::colors::{LABEL_TEXT, NORMAL_TEXT};
     use ratatui::style::Color;
+
+    #[test]
+    fn test_default_text_styles_ignores_configuration() {
+        let configured = AppConfig {
+            primary_text_color: Some("#D8DEE9".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(default_text_styles(), text_styles(&AppConfig::default()));
+        assert_ne!(
+            default_text_styles().normal,
+            text_styles(&configured).normal
+        );
+        assert_eq!(
+            default_text_styles().normal,
+            Style::default().fg(NORMAL_TEXT)
+        );
+    }
 
     #[test]
     fn test_text_styles_falls_back_to_built_in_defaults_when_unset() {

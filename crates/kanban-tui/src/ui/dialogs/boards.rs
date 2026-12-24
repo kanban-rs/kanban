@@ -304,9 +304,18 @@ pub(crate) fn render_choose_storage_file_popup(app: &App, frame: &mut Frame) {
     let label = Paragraph::new("Filename:").style(highlight_text());
     frame.render_widget(label, chunks[2]);
 
-    let input = Paragraph::new(app.input.as_str())
-        .style(app.text_styles().normal)
-        .block(Block::default().borders(Borders::ALL));
+    // Span-level styling + pinned built-in border: a Paragraph widget style
+    // would leak onto the border cells, and configured text colors must not
+    // reach chrome.
+    let input = Paragraph::new(ratatui::text::Line::from(ratatui::text::Span::styled(
+        app.input.as_str(),
+        app.text_styles().normal,
+    )))
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(crate::theme::default_text_styles().normal),
+    );
     frame.render_widget(input, chunks[3]);
 
     let cursor_x = chunks[3].x + app.input.cursor_byte_offset() as u16 + 1;

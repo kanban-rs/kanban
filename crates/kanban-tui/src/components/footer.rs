@@ -1,4 +1,5 @@
 use crate::app::{App, AppMode};
+use crate::theme::TextStyles;
 use ratatui::{
     layout::Rect,
     style::{Color, Style},
@@ -93,40 +94,65 @@ pub fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
         }
     };
 
-    let help_text: String = if let AppMode::SprintDetail = app.mode {
+    let text_styles = app.text_styles();
+    let mut spans: Vec<Span<'static>> = Vec::new();
+    if !selection_prefix.is_empty() {
+        spans.push(Span::styled(selection_prefix, text_styles.secondary));
+    }
+    spans.extend(footer_keybinding_spans(app, text_styles));
+    if let AppMode::SprintDetail = app.mode {
         let component = match app.sprint_view.panel {
             crate::app::SprintTaskPanel::Uncompleted => &app.sprint_view.uncompleted_component,
             crate::app::SprintTaskPanel::Completed => &app.sprint_view.completed_component,
         };
-        let keybindings = footer_keybindings_text(app);
-        let component_help = component.help_text();
-        format!(
-            "{}{} | {}{}",
-            selection_prefix, keybindings, component_help, error_badge
-        )
-    } else {
-        let keybindings = footer_keybindings_text(app);
-        format!("{}{}{}", selection_prefix, keybindings, error_badge)
-    };
-    let help = Paragraph::new(help_text)
-        .style(app.text_styles().secondary)
-        .block(Block::default().borders(Borders::ALL));
+        spans.push(Span::styled(
+            format!(" | {}", component.help_text()),
+            text_styles.secondary,
+        ));
+    }
+    if !error_badge.is_empty() {
+        spans.push(Span::styled(error_badge, text_styles.secondary));
+    }
+
+    // The border keeps the built-in de-emphasized style: a Paragraph's
+    // widget style would leak onto the border cells (ratatui patches the
+    // whole area before rendering the block), and configured text colors
+    // must not reach chrome.
+    let help = Paragraph::new(Line::from(spans)).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(crate::theme::default_text_styles().secondary),
+    );
     frame.render_widget(help, area);
 }
 
 /// The footer's shortcut list for the active context, with `panel N` focus
 /// hints filtered out (issue #361): panel numbers already show as `[1]`/`[2]`
 /// in the panel titles, and the keys still work and appear in the `?` help.
-fn footer_keybindings_text(app: &App) -> String {
+///
+/// The key renders in the primary text style and its description in the
+/// secondary one, so the actionable hint stays readable when the two are
+/// configured to different colors.
+fn footer_keybinding_spans(app: &App, text_styles: TextStyles) -> Vec<Span<'static>> {
     use crate::keybindings::{KeybindingAction, KeybindingRegistry};
 
     let provider = KeybindingRegistry::get_provider(app);
-    provider
+    let mut spans = Vec::new();
+    for (idx, b) in provider
         .get_context()
         .bindings
         .iter()
         .filter(|b| !matches!(b.action, KeybindingAction::FocusPanel(_)))
-        .map(|b| format!("{}: {}", b.key, b.short_description))
-        .collect::<Vec<_>>()
-        .join(" | ")
+        .enumerate()
+    {
+        if idx > 0 {
+            spans.push(Span::styled(" | ", text_styles.secondary));
+        }
+        spans.push(Span::styled(b.key.to_string(), text_styles.normal));
+        spans.push(Span::styled(
+            format!(": {}", b.short_description),
+            text_styles.secondary,
+        ));
+    }
+    spans
 }
