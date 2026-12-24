@@ -44,6 +44,13 @@ impl App {
         crate::theme::highlight_background(&self.app_config)
     }
 
+    /// Resolved text styles for the current frame, re-resolved from
+    /// `app_config` on every call so a config change takes effect without a
+    /// restart.
+    pub fn text_styles(&self) -> crate::theme::TextStyles {
+        crate::theme::text_styles(&self.app_config)
+    }
+
     #[doc(hidden)]
     pub fn test_default() -> Self {
         // Leaving configuration_location unset here would make
