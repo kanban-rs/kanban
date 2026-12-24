@@ -105,6 +105,30 @@ impl AppConfig {
             .and_then(|raw| raw.parse().ok())
     }
 
+    /// Every color key whose stored value is neither empty ("built-in
+    /// default") nor a valid `#RRGGBB`, as `(key, error)` pairs. Startup logs
+    /// one warning per entry; the values then resolve to their defaults via
+    /// the individual accessors.
+    pub fn invalid_color_values(&self) -> Vec<(&'static str, String)> {
+        let color_keys: [(&'static str, Option<&str>); 3] = [
+            ("background_highlight", self.background_highlight.as_deref()),
+            ("text_color", self.text_color.as_deref()),
+            ("secondary_text_color", self.secondary_text_color.as_deref()),
+        ];
+        color_keys
+            .into_iter()
+            .filter_map(|(key, raw)| {
+                let raw = raw?;
+                if raw.is_empty() {
+                    return None;
+                }
+                raw.parse::<crate::HexColor>()
+                    .err()
+                    .map(|e| (key, format!("{e}; using the built-in default")))
+            })
+            .collect()
+    }
+
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
     /// string never fails deserialization of the rest of the file.
     pub fn text_color(&self) -> Option<crate::HexColor> {
@@ -603,6 +627,53 @@ mod tests {
                 "expected None for secondary_text_color {raw:?}"
             );
         }
+    }
+
+    #[test]
+    fn test_invalid_color_values_is_empty_when_unset_valid_or_empty() {
+        assert!(AppConfig::default().invalid_color_values().is_empty());
+
+        let valid = AppConfig {
+            background_highlight: Some("#2E3440".into()),
+            text_color: Some("#D8DEE9".into()),
+            secondary_text_color: Some("#A0A0A0".into()),
+            ..Default::default()
+        };
+        assert!(valid.invalid_color_values().is_empty());
+
+        let empty = AppConfig {
+            background_highlight: Some(String::new()),
+            text_color: Some(String::new()),
+            secondary_text_color: Some(String::new()),
+            ..Default::default()
+        };
+        assert!(
+            empty.invalid_color_values().is_empty(),
+            "empty means 'built-in default', not invalid"
+        );
+    }
+
+    #[test]
+    fn test_invalid_color_values_reports_each_invalid_key() {
+        let config = AppConfig {
+            background_highlight: Some("blue".into()),
+            text_color: Some("#2E3".into()),
+            secondary_text_color: Some("#A0A0A0".into()),
+            ..Default::default()
+        };
+        let invalid = config.invalid_color_values();
+        assert_eq!(invalid.len(), 2);
+        assert!(invalid
+            .iter()
+            .any(|(key, _)| *key == "background_highlight"));
+        assert!(invalid.iter().any(|(key, _)| *key == "text_color"));
+        assert!(
+            !invalid
+                .iter()
+                .any(|(key, _)| *key == "secondary_text_color"),
+            "a valid key must not be reported"
+        );
+        assert!(invalid[0].1.contains("#RRGGBB"), "error names the format");
     }
 
     #[test]
