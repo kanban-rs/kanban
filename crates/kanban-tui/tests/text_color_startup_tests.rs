@@ -48,7 +48,7 @@ async fn test_startup_with_invalid_text_colors_logs_one_warning_per_key_and_fall
     let dir = tempfile::tempdir().unwrap();
     let config = kanban_core::AppConfig {
         configuration_location: Some(config_in(&dir)),
-        text_color: Some("blue".to_string()),
+        primary_text_color: Some("blue".to_string()),
         secondary_text_color: Some("#2E3".to_string()),
         ..Default::default()
     };
@@ -56,9 +56,15 @@ async fn test_startup_with_invalid_text_colors_logs_one_warning_per_key_and_fall
     let (app, log) = startup(config).await;
 
     assert_eq!(
-        warnings_containing(&log, "text_color"),
-        2,
-        "expected one warning per invalid text color key, log: {:?}",
+        warnings_containing(&log, "Ignoring primary_text_color"),
+        1,
+        "expected one warning for primary_text_color, log: {:?}",
+        log.lock().unwrap().entries
+    );
+    assert_eq!(
+        warnings_containing(&log, "Ignoring secondary_text_color"),
+        1,
+        "expected one warning for secondary_text_color, log: {:?}",
         log.lock().unwrap().entries
     );
     {
@@ -87,14 +93,14 @@ async fn test_startup_with_valid_text_colors_logs_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let config = kanban_core::AppConfig {
         configuration_location: Some(config_in(&dir)),
-        text_color: Some("#D8DEE9".to_string()),
+        primary_text_color: Some("#D8DEE9".to_string()),
         secondary_text_color: Some("#A0A0A0".to_string()),
         ..Default::default()
     };
 
     let (app, log) = startup(config).await;
 
-    assert_eq!(warnings_containing(&log, "text_color"), 0);
+    assert_eq!(warnings_containing(&log, "primary_text_color"), 0);
     assert_eq!(
         app.text_styles().normal,
         Style::default().fg(Color::Rgb(0xD8, 0xDE, 0xE9))
@@ -106,7 +112,7 @@ async fn test_startup_with_empty_color_values_logs_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let config = kanban_core::AppConfig {
         configuration_location: Some(config_in(&dir)),
-        text_color: Some(String::new()),
+        primary_text_color: Some(String::new()),
         secondary_text_color: Some(String::new()),
         ..Default::default()
     };
@@ -114,7 +120,7 @@ async fn test_startup_with_empty_color_values_logs_nothing() {
     let (_app, log) = startup(config).await;
 
     assert_eq!(
-        warnings_containing(&log, "text_color"),
+        warnings_containing(&log, "primary_text_color"),
         0,
         "empty means the built-in default, not an error"
     );

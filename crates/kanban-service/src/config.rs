@@ -258,7 +258,7 @@ fn is_all_defaults(config: &AppConfig) -> bool {
         && config.board_sort_order.is_none()
         && config.server_addr.is_none()
         && config.background_highlight.is_none()
-        && config.text_color.is_none()
+        && config.primary_text_color.is_none()
         && config.secondary_text_color.is_none();
 
     if all_none {
@@ -303,7 +303,7 @@ fn is_all_defaults(config: &AppConfig) -> bool {
             .as_deref()
             .is_none_or(|v| v == DEFAULT_SERVER_ADDR)
         && config.background_highlight.is_none()
-        && config.text_color.is_none()
+        && config.primary_text_color.is_none()
         && config.secondary_text_color.is_none()
 }
 
@@ -362,7 +362,7 @@ pub const DEFAULT_HIGHLIGHT_HEX: &str = "#0000FF";
 /// Canonical display hex for the built-in default primary text colour
 /// (`NORMAL_TEXT` is `Color::White`, xterm colour 7). Display and
 /// placeholder only; a single source of truth shared with the TUI.
-pub const DEFAULT_TEXT_HEX: &str = "#FFFFFF";
+pub const DEFAULT_PRIMARY_TEXT_HEX: &str = "#FFFFFF";
 
 /// Canonical display hex for the built-in default de-emphasized text colour
 /// (`LABEL_TEXT` is `Color::DarkGray`, xterm colour 8). Display and
@@ -379,6 +379,9 @@ pub struct AppConfigDto {
     pub default_card_prefix: Option<String>,
     pub default_sprint_prefix: Option<String>,
     pub editing_format: Option<String>,
+    /// `#RRGGBB`; empty, absent, or [`DEFAULT_PRIMARY_TEXT_HEX`] means the
+    /// built-in default primary text colour.
+    pub primary_text_color: Option<String>,
     /// `#RRGGBB`; empty, absent, or [`DEFAULT_SECONDARY_TEXT_HEX`] means the
     /// built-in default de-emphasized text colour.
     pub secondary_text_color: Option<String>,
@@ -386,9 +389,6 @@ pub struct AppConfigDto {
     pub storage_backend: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_location: Option<String>,
-    /// `#RRGGBB`; empty, absent, or [`DEFAULT_TEXT_HEX`] means the built-in
-    /// default primary text colour.
-    pub text_color: Option<String>,
 }
 
 impl AppConfigDto {
@@ -408,11 +408,11 @@ impl AppConfigDto {
                     .map(|c| c.to_string())
                     .unwrap_or_else(|| DEFAULT_HIGHLIGHT_HEX.to_string()),
             ),
-            text_color: Some(
+            primary_text_color: Some(
                 entity
-                    .text_color()
+                    .primary_text_color()
                     .map(|c| c.to_string())
-                    .unwrap_or_else(|| DEFAULT_TEXT_HEX.to_string()),
+                    .unwrap_or_else(|| DEFAULT_PRIMARY_TEXT_HEX.to_string()),
             ),
             secondary_text_color: Some(
                 entity
@@ -432,7 +432,7 @@ impl AppConfigDto {
 
     pub fn validate_and_apply(self, entity: &mut AppConfig) -> CoreResult<()> {
         validate_background_highlight(self.background_highlight.as_deref())?;
-        validate_text_color("text_color", self.text_color.as_deref())?;
+        validate_text_color("primary_text_color", self.primary_text_color.as_deref())?;
         validate_text_color("secondary_text_color", self.secondary_text_color.as_deref())?;
         self.apply_to(entity);
         validate(entity)?;
@@ -454,7 +454,8 @@ impl Editable<AppConfig> for AppConfigDto {
     fn apply_to(self, entity: &mut AppConfig) {
         let old_format = entity.effective_configuration_format().to_string();
         entity.background_highlight = normalize_background_highlight(self.background_highlight);
-        entity.text_color = normalize_text_color(self.text_color, DEFAULT_TEXT_HEX);
+        entity.primary_text_color =
+            normalize_text_color(self.primary_text_color, DEFAULT_PRIMARY_TEXT_HEX);
         entity.secondary_text_color =
             normalize_text_color(self.secondary_text_color, DEFAULT_SECONDARY_TEXT_HEX);
         entity.default_card_prefix = self.default_card_prefix;
@@ -789,7 +790,7 @@ mod tests {
     fn test_app_config_dto_serialization_has_expected_keys() {
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("sprint".into()),
             default_sprint_prefix: Some("iter".into()),
@@ -818,7 +819,7 @@ mod tests {
 
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: None,
             default_sprint_prefix: None,
@@ -932,7 +933,7 @@ mod tests {
 
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("feat".into()),
             default_sprint_prefix: None,
@@ -1096,7 +1097,7 @@ mod tests {
     fn test_apply_to_strips_default_values() {
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("task".into()),
             default_sprint_prefix: Some("sprint".into()),
@@ -1139,7 +1140,7 @@ mod tests {
     fn test_apply_to_rejects_invalid_storage_backend() {
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("task".into()),
             default_sprint_prefix: Some("sprint".into()),
@@ -1158,7 +1159,7 @@ mod tests {
     fn test_app_config_dto_serializes_keys_in_alphabetical_order() {
         let dto = AppConfigDto {
             background_highlight: Some("#2E3440".into()),
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             configuration_format: Some("toml".into()),
             configuration_location: Some("/tmp/test.toml".into()),
@@ -1462,12 +1463,12 @@ mod tests {
     #[test]
     fn test_has_non_default_values_true_for_text_colors_only() {
         let config = AppConfig {
-            text_color: Some("#D8DEE9".into()),
+            primary_text_color: Some("#D8DEE9".into()),
             ..Default::default()
         };
         assert!(
             has_non_default_values(&config),
-            "a config with only text_color set should be non-default"
+            "a config with only primary_text_color set should be non-default"
         );
         let config = AppConfig {
             secondary_text_color: Some("#A0A0A0".into()),
@@ -1483,7 +1484,10 @@ mod tests {
     fn test_dto_from_config_shows_the_default_text_hexes_when_unset() {
         let config = AppConfig::default();
         let dto = AppConfigDto::from_config(&config, false);
-        assert_eq!(dto.text_color.as_deref(), Some(DEFAULT_TEXT_HEX));
+        assert_eq!(
+            dto.primary_text_color.as_deref(),
+            Some(DEFAULT_PRIMARY_TEXT_HEX)
+        );
         assert_eq!(
             dto.secondary_text_color.as_deref(),
             Some(DEFAULT_SECONDARY_TEXT_HEX)
@@ -1493,12 +1497,12 @@ mod tests {
     #[test]
     fn test_dto_from_config_shows_the_configured_text_colors() {
         let config = AppConfig {
-            text_color: Some("#d8dee9".into()),
+            primary_text_color: Some("#d8dee9".into()),
             secondary_text_color: Some("#a0a0a0".into()),
             ..Default::default()
         };
         let dto = AppConfigDto::from_config(&config, false);
-        assert_eq!(dto.text_color.as_deref(), Some("#D8DEE9"));
+        assert_eq!(dto.primary_text_color.as_deref(), Some("#D8DEE9"));
         assert_eq!(dto.secondary_text_color.as_deref(), Some("#A0A0A0"));
     }
 
@@ -1507,7 +1511,7 @@ mod tests {
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: Some("#d8dee9".into()),
+            primary_text_color: Some("#d8dee9".into()),
             secondary_text_color: Some("#a0a0a0".into()),
             default_card_prefix: None,
             default_sprint_prefix: None,
@@ -1518,20 +1522,20 @@ mod tests {
             storage_location: None,
         };
         dto.apply_to(&mut config);
-        assert_eq!(config.text_color.as_deref(), Some("#D8DEE9"));
+        assert_eq!(config.primary_text_color.as_deref(), Some("#D8DEE9"));
         assert_eq!(config.secondary_text_color.as_deref(), Some("#A0A0A0"));
     }
 
     #[test]
     fn test_dto_apply_to_resets_empty_or_default_hex_text_colors_to_none() {
         let mut config = AppConfig {
-            text_color: Some("#D8DEE9".into()),
+            primary_text_color: Some("#D8DEE9".into()),
             secondary_text_color: Some("#A0A0A0".into()),
             ..Default::default()
         };
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: Some("".into()),
+            primary_text_color: Some("".into()),
             secondary_text_color: Some(DEFAULT_SECONDARY_TEXT_HEX.to_string()),
             default_card_prefix: None,
             default_sprint_prefix: None,
@@ -1543,8 +1547,8 @@ mod tests {
         };
         dto.apply_to(&mut config);
         assert_eq!(
-            config.text_color, None,
-            "an empty text_color resets to the built-in default"
+            config.primary_text_color, None,
+            "an empty primary_text_color resets to the built-in default"
         );
         assert_eq!(
             config.secondary_text_color, None,
@@ -1557,7 +1561,7 @@ mod tests {
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: Some("blue".into()),
+            primary_text_color: Some("blue".into()),
             secondary_text_color: None,
             default_card_prefix: None,
             default_sprint_prefix: None,
@@ -1568,14 +1572,17 @@ mod tests {
             storage_location: None,
         };
         let err = dto.validate_and_apply(&mut config).unwrap_err();
-        assert!(err.to_string().contains("text_color"));
+        assert!(err.to_string().contains("primary_text_color"));
         assert!(err.to_string().contains("#RRGGBB"));
-        assert_eq!(config.text_color, None, "a rejected save changes nothing");
+        assert_eq!(
+            config.primary_text_color, None,
+            "a rejected save changes nothing"
+        );
 
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: Some("#GGGGGG".into()),
             default_card_prefix: None,
             default_sprint_prefix: None,
@@ -1596,12 +1603,12 @@ mod tests {
     #[test]
     fn test_dto_validate_and_apply_accepts_empty_text_colors() {
         let mut config = AppConfig {
-            text_color: Some("#D8DEE9".into()),
+            primary_text_color: Some("#D8DEE9".into()),
             ..Default::default()
         };
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: Some("".into()),
+            primary_text_color: Some("".into()),
             secondary_text_color: Some("".into()),
             default_card_prefix: None,
             default_sprint_prefix: None,
@@ -1612,7 +1619,7 @@ mod tests {
             storage_location: None,
         };
         dto.validate_and_apply(&mut config).unwrap();
-        assert_eq!(config.text_color, None);
+        assert_eq!(config.primary_text_color, None);
         assert_eq!(config.secondary_text_color, None);
     }
 
@@ -1621,7 +1628,7 @@ mod tests {
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
-            text_color: Some("#D8DEE9".into()),
+            primary_text_color: Some("#D8DEE9".into()),
             secondary_text_color: Some("#A0A0A0".into()),
             default_card_prefix: None,
             default_sprint_prefix: None,
@@ -1632,11 +1639,11 @@ mod tests {
             storage_location: None,
         };
         dto.validate_and_apply(&mut config).unwrap();
-        assert_eq!(config.text_color.as_deref(), Some("#D8DEE9"));
+        assert_eq!(config.primary_text_color.as_deref(), Some("#D8DEE9"));
         assert_eq!(config.secondary_text_color.as_deref(), Some("#A0A0A0"));
 
         let shown = AppConfigDto::from_config(&config, false);
-        assert_eq!(shown.text_color.as_deref(), Some("#D8DEE9"));
+        assert_eq!(shown.primary_text_color.as_deref(), Some("#D8DEE9"));
         assert_eq!(shown.secondary_text_color.as_deref(), Some("#A0A0A0"));
     }
 
@@ -1812,7 +1819,7 @@ mod tests {
             };
             let dto = AppConfigDto {
                 background_highlight: Some(value.to_string()),
-                text_color: None,
+                primary_text_color: None,
                 secondary_text_color: None,
                 ..AppConfigDto::from_config(&AppConfig::default(), false)
             };
@@ -1892,7 +1899,7 @@ mod tests {
         for bad in ["#2E3", "2E3440", "blue", "#GGGGGG", " #2E3440", "default"] {
             let dto = AppConfigDto {
                 background_highlight: Some(bad.to_string()),
-                text_color: None,
+                primary_text_color: None,
                 secondary_text_color: None,
                 ..AppConfigDto::from_config(&AppConfig::default(), false)
             };
@@ -1922,7 +1929,7 @@ mod tests {
         };
         let dto = AppConfigDto {
             background_highlight: Some(String::new()),
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             ..AppConfigDto::from_config(&AppConfig::default(), false)
         };
@@ -1958,7 +1965,7 @@ mod tests {
         let mut entity = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: Some("#2e3440".into()),
-            text_color: None,
+            primary_text_color: None,
             secondary_text_color: None,
             ..AppConfigDto::from_config(&AppConfig::default(), false)
         };

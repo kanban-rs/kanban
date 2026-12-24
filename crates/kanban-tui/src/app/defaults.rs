@@ -147,7 +147,7 @@ mod tests {
             ratatui::style::Style::default().fg(ratatui::style::Color::DarkGray)
         );
 
-        app.app_config.text_color = Some("#D8DEE9".to_string());
+        app.app_config.primary_text_color = Some("#D8DEE9".to_string());
         app.app_config.secondary_text_color = Some("#A0A0A0".to_string());
         let styles = app.text_styles();
         assert_eq!(
@@ -159,7 +159,7 @@ mod tests {
             ratatui::style::Style::default().fg(ratatui::style::Color::Rgb(0xA0, 0xA0, 0xA0))
         );
 
-        app.app_config.text_color = Some("blue".to_string());
+        app.app_config.primary_text_color = Some("blue".to_string());
         assert_eq!(app.text_styles().normal, default_styles.normal);
     }
 }

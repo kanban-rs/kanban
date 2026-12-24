@@ -16,7 +16,7 @@ pub struct TextStyles {
 pub fn text_styles(config: &AppConfig) -> TextStyles {
     TextStyles {
         normal: Style::default().fg(config
-            .text_color()
+            .primary_text_color()
             .map(super::to_color)
             .unwrap_or(NORMAL_TEXT)),
         secondary: Style::default().fg(config
@@ -42,7 +42,7 @@ mod tests {
     #[test]
     fn test_text_styles_uses_the_configured_normal_color() {
         let config = AppConfig {
-            text_color: Some("#D8DEE9".to_string()),
+            primary_text_color: Some("#D8DEE9".to_string()),
             ..Default::default()
         };
         let styles = text_styles(&config);
@@ -71,7 +71,7 @@ mod tests {
     fn test_text_styles_falls_back_independently_for_invalid_values() {
         for raw in ["blue", "#2E3", "2E3440", ""] {
             let config = AppConfig {
-                text_color: Some(raw.to_string()),
+                primary_text_color: Some(raw.to_string()),
                 secondary_text_color: Some(raw.to_string()),
                 ..Default::default()
             };

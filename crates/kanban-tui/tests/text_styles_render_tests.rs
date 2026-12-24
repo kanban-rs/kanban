@@ -100,7 +100,7 @@ fn test_unconfigured_primary_text_renders_terminal_white() {
 #[test]
 fn test_configured_text_color_reaches_a_rendered_card_list_item() {
     let mut app = seed_app();
-    app.app_config.text_color = Some("#D8DEE9".to_string());
+    app.app_config.primary_text_color = Some("#D8DEE9".to_string());
 
     let buffer = render_buffer(&mut app);
     let row = find_row_containing(&buffer, "Card A");
@@ -148,7 +148,7 @@ fn test_configured_secondary_text_color_reaches_a_rendered_card_list_item() {
 #[test]
 fn test_invalid_text_colors_fall_back_to_the_built_in_defaults() {
     let mut app = seed_app();
-    app.app_config.text_color = Some("blue".to_string());
+    app.app_config.primary_text_color = Some("blue".to_string());
     app.app_config.secondary_text_color = Some("#2E3".to_string());
 
     let buffer = render_buffer(&mut app);
@@ -158,7 +158,7 @@ fn test_invalid_text_colors_fall_back_to_the_built_in_defaults() {
     assert_eq!(
         buffer.cell((title_col, row)).unwrap().fg,
         Color::White,
-        "invalid text_color must fall back to the built-in default"
+        "invalid primary_text_color must fall back to the built-in default"
     );
 
     let suffix_col = find_col_containing(&buffer, row, "(");
@@ -175,7 +175,7 @@ fn test_text_styles_resolution_is_a_pure_function_of_the_app_config() {
     let unset = app.text_styles();
 
     let config = AppConfig {
-        text_color: Some("#D8DEE9".to_string()),
+        primary_text_color: Some("#D8DEE9".to_string()),
         secondary_text_color: Some("#A0A0A0".to_string()),
         ..Default::default()
     };

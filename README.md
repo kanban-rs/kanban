@@ -165,10 +165,10 @@ You can also change it in the configuration editor (Settings, then `e`). The `ba
 
 If the built-in text colours are hard to read against your terminal palette, set them in the kanban config file (same path as `background_highlight` above):
 
-    text_color = "#D8DEE9"
+    primary_text_color = "#D8DEE9"
     secondary_text_color = "#A0A0A0"
 
-`text_color` is the primary text; `secondary_text_color` is de-emphasized text (labels, suffixes, hints). Both are optional and take the full `#RRGGBB` form (either case, written back uppercase). Unset, empty, or invalid values fall back to the built-in defaults (terminal white and dark gray); an invalid value never prevents the config from loading. Borders, priority, points, and status colours stay built-in.
+`primary_text_color` is the primary text; `secondary_text_color` is de-emphasized text (labels, suffixes, hints). Both are optional and take the full `#RRGGBB` form (either case, written back uppercase). Unset, empty, or invalid values fall back to the built-in defaults (terminal white and dark gray); an invalid value never prevents the config from loading. Borders, priority, points, and status colours stay built-in.
 
 ---
 

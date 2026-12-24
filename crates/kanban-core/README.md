@@ -31,7 +31,7 @@ Application configuration loaded from a TOML or JSON config file.
 | `storage_backend` | `Option<String>` | `"json"` | Storage backend (`"json"` or `"sqlite"`) |
 | `storage_location` | `Option<String>` | `"boards.json"` / `"boards.sqlite"` | Path to the data file |
 | `background_highlight` | `Option<String>` | terminal blue (unset) | Selection background colour as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a warning. |
-| `text_color` | `Option<String>` | terminal white (unset) | Primary text colour as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a fallback to the built-in default. |
+| `primary_text_color` | `Option<String>` | terminal white (unset) | Primary text colour as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a fallback to the built-in default. |
 | `secondary_text_color` | `Option<String>` | terminal dark gray (unset) | De-emphasized text colour (labels, suffixes, hints) as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a fallback to the built-in default. |
 
 **Effective-value getters** (return the value or its default):
@@ -44,7 +44,7 @@ config.effective_editing_format()        // → "json"
 config.effective_configuration_format()  // → "toml"
 config.effective_storage_location()      // → "boards.json"
 config.background_highlight_color()      // → Option<HexColor>
-config.text_color()                      // → Option<HexColor>
+config.primary_text_color()                      // → Option<HexColor>
 config.secondary_text_color()            // → Option<HexColor>
 ```
 

@@ -29,7 +29,7 @@ fn test_editor_buffer_lists_the_text_colors_as_the_default_hexes_when_unset() {
     let app = settings_app(&path, None);
     let (_, sent) = app.config_editor_buffer();
     assert!(
-        sent.contains("\"text_color\": \"#FFFFFF\""),
+        sent.contains("\"primary_text_color\": \"#FFFFFF\""),
         "buffer:\n{sent}"
     );
     assert!(
@@ -46,8 +46,8 @@ fn test_editor_edit_sets_text_colors_saves_them_uppercase_and_applies_them() {
 
     edit(
         &mut app,
-        "\"text_color\": \"#FFFFFF\"",
-        "\"text_color\": \"#d8dee9\"",
+        "\"primary_text_color\": \"#FFFFFF\"",
+        "\"primary_text_color\": \"#d8dee9\"",
     );
     let (format, sent) = app.config_editor_buffer();
     app.finish_config_edit(
@@ -70,14 +70,17 @@ fn test_editor_edit_sets_text_colors_saves_them_uppercase_and_applies_them() {
     );
     let saved = std::fs::read_to_string(&path).unwrap();
     assert!(
-        saved.contains("text_color = \"#D8DEE9\""),
+        saved.contains("primary_text_color = \"#D8DEE9\""),
         "saved:\n{saved}"
     );
     assert!(
         saved.contains("secondary_text_color = \"#A0A0A0\""),
         "saved:\n{saved}"
     );
-    assert_eq!(app.app_config.text_color.as_deref(), Some("#D8DEE9"));
+    assert_eq!(
+        app.app_config.primary_text_color.as_deref(),
+        Some("#D8DEE9")
+    );
     assert_eq!(
         app.app_config.secondary_text_color.as_deref(),
         Some("#A0A0A0")
@@ -96,17 +99,17 @@ fn test_editor_edit_sets_text_colors_saves_them_uppercase_and_applies_them() {
 fn test_editor_edit_emptying_a_text_color_resets_it_to_the_built_in_default() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
-    let mut app = settings_app(&path, Some("text_color = \"#D8DEE9\"\n"));
+    let mut app = settings_app(&path, Some("primary_text_color = \"#D8DEE9\"\n"));
 
     edit(
         &mut app,
-        "\"text_color\": \"#D8DEE9\"",
-        "\"text_color\": \"\"",
+        "\"primary_text_color\": \"#D8DEE9\"",
+        "\"primary_text_color\": \"\"",
     );
 
     let saved = std::fs::read_to_string(&path).unwrap();
-    assert!(!saved.contains("text_color = "), "saved:\n{saved}");
-    assert_eq!(app.app_config.text_color, None);
+    assert!(!saved.contains("primary_text_color = "), "saved:\n{saved}");
+    assert_eq!(app.app_config.primary_text_color, None);
     assert_eq!(
         app.text_styles().normal,
         ratatui::style::Style::default().fg(ratatui::style::Color::White)
@@ -117,7 +120,7 @@ fn test_editor_edit_emptying_a_text_color_resets_it_to_the_built_in_default() {
 fn test_editor_edit_with_an_invalid_text_color_is_rejected_and_nothing_changes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.toml");
-    let file_body = "text_color = \"#D8DEE9\"\ndefault_card_prefix = \"feat\"\n";
+    let file_body = "primary_text_color = \"#D8DEE9\"\ndefault_card_prefix = \"feat\"\n";
     let mut app = settings_app(&path, Some(file_body));
     let before = std::fs::read(&path).unwrap();
 
@@ -130,7 +133,7 @@ fn test_editor_edit_with_an_invalid_text_color_is_rejected_and_nothing_changes()
         .expect("expected an error banner");
     assert_eq!(banner.variant, BannerVariant::Error);
     assert!(
-        banner.message.contains("text_color"),
+        banner.message.contains("primary_text_color"),
         "message: {}",
         banner.message
     );
@@ -139,5 +142,8 @@ fn test_editor_edit_with_an_invalid_text_color_is_rejected_and_nothing_changes()
         before, after,
         "file must be byte-identical after a rejected edit"
     );
-    assert_eq!(app.app_config.text_color.as_deref(), Some("#D8DEE9"));
+    assert_eq!(
+        app.app_config.primary_text_color.as_deref(),
+        Some("#D8DEE9")
+    );
 }

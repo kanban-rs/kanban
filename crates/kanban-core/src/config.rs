@@ -55,7 +55,7 @@ pub struct AppConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_highlight: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text_color: Option<String>,
+    pub primary_text_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secondary_text_color: Option<String>,
 }
@@ -112,7 +112,7 @@ impl AppConfig {
     pub fn invalid_color_values(&self) -> Vec<(&'static str, String)> {
         let color_keys: [(&'static str, Option<&str>); 3] = [
             ("background_highlight", self.background_highlight.as_deref()),
-            ("text_color", self.text_color.as_deref()),
+            ("primary_text_color", self.primary_text_color.as_deref()),
             ("secondary_text_color", self.secondary_text_color.as_deref()),
         ];
         color_keys
@@ -131,8 +131,10 @@ impl AppConfig {
 
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
     /// string never fails deserialization of the rest of the file.
-    pub fn text_color(&self) -> Option<crate::HexColor> {
-        self.text_color.as_deref().and_then(|raw| raw.parse().ok())
+    pub fn primary_text_color(&self) -> Option<crate::HexColor> {
+        self.primary_text_color
+            .as_deref()
+            .and_then(|raw| raw.parse().ok())
     }
 
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
@@ -552,17 +554,17 @@ mod tests {
     #[test]
     fn test_text_color_is_none_when_unset() {
         let config = AppConfig::default();
-        assert_eq!(config.text_color(), None);
+        assert_eq!(config.primary_text_color(), None);
     }
 
     #[test]
     fn test_text_color_parses_a_valid_value_case_insensitively() {
         let lower = AppConfig {
-            text_color: Some("#d8dee9".into()),
+            primary_text_color: Some("#d8dee9".into()),
             ..Default::default()
         };
         let upper = AppConfig {
-            text_color: Some("#D8DEE9".into()),
+            primary_text_color: Some("#D8DEE9".into()),
             ..Default::default()
         };
         let expected = Some(crate::HexColor {
@@ -570,21 +572,21 @@ mod tests {
             g: 0xDE,
             b: 0xE9,
         });
-        assert_eq!(lower.text_color(), expected);
-        assert_eq!(upper.text_color(), expected);
+        assert_eq!(lower.primary_text_color(), expected);
+        assert_eq!(upper.primary_text_color(), expected);
     }
 
     #[test]
     fn test_text_color_is_none_for_an_invalid_value() {
         for raw in ["blue", "#2E3", "2E3440", ""] {
             let config = AppConfig {
-                text_color: Some(raw.into()),
+                primary_text_color: Some(raw.into()),
                 ..Default::default()
             };
             assert_eq!(
-                config.text_color(),
+                config.primary_text_color(),
                 None,
-                "expected None for text_color {raw:?}"
+                "expected None for primary_text_color {raw:?}"
             );
         }
     }
@@ -635,7 +637,7 @@ mod tests {
 
         let valid = AppConfig {
             background_highlight: Some("#2E3440".into()),
-            text_color: Some("#D8DEE9".into()),
+            primary_text_color: Some("#D8DEE9".into()),
             secondary_text_color: Some("#A0A0A0".into()),
             ..Default::default()
         };
@@ -643,7 +645,7 @@ mod tests {
 
         let empty = AppConfig {
             background_highlight: Some(String::new()),
-            text_color: Some(String::new()),
+            primary_text_color: Some(String::new()),
             secondary_text_color: Some(String::new()),
             ..Default::default()
         };
@@ -657,7 +659,7 @@ mod tests {
     fn test_invalid_color_values_reports_each_invalid_key() {
         let config = AppConfig {
             background_highlight: Some("blue".into()),
-            text_color: Some("#2E3".into()),
+            primary_text_color: Some("#2E3".into()),
             secondary_text_color: Some("#A0A0A0".into()),
             ..Default::default()
         };
@@ -666,7 +668,7 @@ mod tests {
         assert!(invalid
             .iter()
             .any(|(key, _)| *key == "background_highlight"));
-        assert!(invalid.iter().any(|(key, _)| *key == "text_color"));
+        assert!(invalid.iter().any(|(key, _)| *key == "primary_text_color"));
         assert!(
             !invalid
                 .iter()
@@ -680,33 +682,33 @@ mod tests {
     fn test_appconfig_omits_text_color_keys_when_none() {
         let config = AppConfig::default();
         let serialized = serde_json::to_string(&config).unwrap();
-        assert!(!serialized.contains("text_color"));
+        assert!(!serialized.contains("primary_text_color"));
         assert!(!serialized.contains("secondary_text_color"));
     }
 
     #[test]
     fn test_appconfig_text_color_keys_round_trip_through_json() {
         let config = AppConfig {
-            text_color: Some("#D8DEE9".into()),
+            primary_text_color: Some("#D8DEE9".into()),
             secondary_text_color: Some("#A0A0A0".into()),
             ..Default::default()
         };
         let serialized = serde_json::to_string(&config).unwrap();
         let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
-        assert_eq!(deserialized.text_color, Some("#D8DEE9".into()));
+        assert_eq!(deserialized.primary_text_color, Some("#D8DEE9".into()));
         assert_eq!(deserialized.secondary_text_color, Some("#A0A0A0".into()));
     }
 
     #[test]
     fn test_appconfig_deserializes_invalid_text_colors_without_losing_other_keys() {
         let deserialized: AppConfig = serde_json::from_str(
-            r##"{"text_color":"blue","secondary_text_color":"#GGGGGG","default_card_prefix":"feat"}"##,
+            r##"{"primary_text_color":"blue","secondary_text_color":"#GGGGGG","default_card_prefix":"feat"}"##,
         )
         .unwrap();
         assert_eq!(deserialized.default_card_prefix, Some("feat".into()));
-        assert_eq!(deserialized.text_color, Some("blue".into()));
+        assert_eq!(deserialized.primary_text_color, Some("blue".into()));
         assert_eq!(deserialized.secondary_text_color, Some("#GGGGGG".into()));
-        assert_eq!(deserialized.text_color(), None);
+        assert_eq!(deserialized.primary_text_color(), None);
         assert_eq!(deserialized.secondary_text_color(), None);
     }
 
