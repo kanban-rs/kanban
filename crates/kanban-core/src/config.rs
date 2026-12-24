@@ -54,6 +54,10 @@ pub struct AppConfig {
     pub server_addr: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_highlight: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secondary_text_color: Option<String>,
 }
 
 impl AppConfig {
@@ -97,6 +101,20 @@ impl AppConfig {
     /// string never fails deserialization of the rest of the file.
     pub fn background_highlight_color(&self) -> Option<crate::HexColor> {
         self.background_highlight
+            .as_deref()
+            .and_then(|raw| raw.parse().ok())
+    }
+
+    /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
+    /// string never fails deserialization of the rest of the file.
+    pub fn text_color(&self) -> Option<crate::HexColor> {
+        self.text_color.as_deref().and_then(|raw| raw.parse().ok())
+    }
+
+    /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
+    /// string never fails deserialization of the rest of the file.
+    pub fn secondary_text_color(&self) -> Option<crate::HexColor> {
+        self.secondary_text_color
             .as_deref()
             .and_then(|raw| raw.parse().ok())
     }
