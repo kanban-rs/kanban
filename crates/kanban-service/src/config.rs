@@ -258,8 +258,10 @@ fn is_all_defaults(config: &AppConfig) -> bool {
         && config.board_sort_order.is_none()
         && config.server_addr.is_none()
         && config.background_highlight.is_none()
+        && config.focused_accent_color.is_none()
         && config.primary_text_color.is_none()
-        && config.secondary_text_color.is_none();
+        && config.secondary_text_color.is_none()
+        && config.unfocused_accent_color.is_none();
 
     if all_none {
         return true;
@@ -303,8 +305,10 @@ fn is_all_defaults(config: &AppConfig) -> bool {
             .as_deref()
             .is_none_or(|v| v == DEFAULT_SERVER_ADDR)
         && config.background_highlight.is_none()
+        && config.focused_accent_color.is_none()
         && config.primary_text_color.is_none()
         && config.secondary_text_color.is_none()
+        && config.unfocused_accent_color.is_none()
 }
 
 /// Removes fields whose values are equal to the compile-time defaults so that
@@ -369,6 +373,16 @@ pub const DEFAULT_PRIMARY_TEXT_HEX: &str = "#FFFFFF";
 /// placeholder only; a single source of truth shared with the TUI.
 pub const DEFAULT_SECONDARY_TEXT_HEX: &str = "#808080";
 
+/// Canonical display hex for the built-in default focused accent colour
+/// (`FOCUSED_BORDER` is `Color::Cyan`, xterm colour 6). Display and
+/// placeholder only; a single source of truth shared with the TUI.
+pub const DEFAULT_FOCUSED_ACCENT_HEX: &str = "#00FFFF";
+
+/// Canonical display hex for the built-in default unfocused accent colour
+/// (`UNFOCUSED_BORDER` is `Color::White`, xterm colour 7). Display and
+/// placeholder only; a single source of truth shared with the TUI.
+pub const DEFAULT_UNFOCUSED_ACCENT_HEX: &str = "#FFFFFF";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfigDto {
     /// `#RRGGBB`; empty, absent, or [`DEFAULT_HIGHLIGHT_HEX`] means the
@@ -379,6 +393,9 @@ pub struct AppConfigDto {
     pub default_card_prefix: Option<String>,
     pub default_sprint_prefix: Option<String>,
     pub editing_format: Option<String>,
+    /// `#RRGGBB`; empty, absent, or [`DEFAULT_FOCUSED_ACCENT_HEX`] means the
+    /// built-in default focused accent colour.
+    pub focused_accent_color: Option<String>,
     /// `#RRGGBB`; empty, absent, or [`DEFAULT_PRIMARY_TEXT_HEX`] means the
     /// built-in default primary text colour.
     pub primary_text_color: Option<String>,
@@ -389,6 +406,9 @@ pub struct AppConfigDto {
     pub storage_backend: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_location: Option<String>,
+    /// `#RRGGBB`; empty, absent, or [`DEFAULT_UNFOCUSED_ACCENT_HEX`] means the
+    /// built-in default unfocused accent colour.
+    pub unfocused_accent_color: Option<String>,
 }
 
 impl AppConfigDto {
@@ -408,6 +428,12 @@ impl AppConfigDto {
                     .map(|c| c.to_string())
                     .unwrap_or_else(|| DEFAULT_HIGHLIGHT_HEX.to_string()),
             ),
+            focused_accent_color: Some(
+                entity
+                    .focused_accent_color()
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| DEFAULT_FOCUSED_ACCENT_HEX.to_string()),
+            ),
             primary_text_color: Some(
                 entity
                     .primary_text_color()
@@ -419,6 +445,12 @@ impl AppConfigDto {
                     .secondary_text_color()
                     .map(|c| c.to_string())
                     .unwrap_or_else(|| DEFAULT_SECONDARY_TEXT_HEX.to_string()),
+            ),
+            unfocused_accent_color: Some(
+                entity
+                    .unfocused_accent_color()
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| DEFAULT_UNFOCUSED_ACCENT_HEX.to_string()),
             ),
             default_card_prefix: Some(entity.effective_default_card_prefix().to_string()),
             default_sprint_prefix: Some(entity.effective_default_sprint_prefix().to_string()),
@@ -432,8 +464,13 @@ impl AppConfigDto {
 
     pub fn validate_and_apply(self, entity: &mut AppConfig) -> CoreResult<()> {
         validate_background_highlight(self.background_highlight.as_deref())?;
+        validate_text_color("focused_accent_color", self.focused_accent_color.as_deref())?;
         validate_text_color("primary_text_color", self.primary_text_color.as_deref())?;
         validate_text_color("secondary_text_color", self.secondary_text_color.as_deref())?;
+        validate_text_color(
+            "unfocused_accent_color",
+            self.unfocused_accent_color.as_deref(),
+        )?;
         self.apply_to(entity);
         validate(entity)?;
         Ok(())
@@ -454,10 +491,14 @@ impl Editable<AppConfig> for AppConfigDto {
     fn apply_to(self, entity: &mut AppConfig) {
         let old_format = entity.effective_configuration_format().to_string();
         entity.background_highlight = normalize_background_highlight(self.background_highlight);
+        entity.focused_accent_color =
+            normalize_text_color(self.focused_accent_color, DEFAULT_FOCUSED_ACCENT_HEX);
         entity.primary_text_color =
             normalize_text_color(self.primary_text_color, DEFAULT_PRIMARY_TEXT_HEX);
         entity.secondary_text_color =
             normalize_text_color(self.secondary_text_color, DEFAULT_SECONDARY_TEXT_HEX);
+        entity.unfocused_accent_color =
+            normalize_text_color(self.unfocused_accent_color, DEFAULT_UNFOCUSED_ACCENT_HEX);
         entity.default_card_prefix = self.default_card_prefix;
         entity.default_sprint_prefix = self.default_sprint_prefix;
         if let Some(backend) = self.storage_backend {
@@ -790,6 +831,8 @@ mod tests {
     fn test_app_config_dto_serialization_has_expected_keys() {
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("sprint".into()),
@@ -819,6 +862,8 @@ mod tests {
 
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: None,
@@ -933,6 +978,8 @@ mod tests {
 
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("feat".into()),
@@ -1097,6 +1144,8 @@ mod tests {
     fn test_apply_to_strips_default_values() {
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("task".into()),
@@ -1140,6 +1189,8 @@ mod tests {
     fn test_apply_to_rejects_invalid_storage_backend() {
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("task".into()),
@@ -1159,6 +1210,8 @@ mod tests {
     fn test_app_config_dto_serializes_keys_in_alphabetical_order() {
         let dto = AppConfigDto {
             background_highlight: Some("#2E3440".into()),
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             configuration_format: Some("toml".into()),
@@ -1511,6 +1564,8 @@ mod tests {
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: Some("#d8dee9".into()),
             secondary_text_color: Some("#a0a0a0".into()),
             default_card_prefix: None,
@@ -1535,6 +1590,8 @@ mod tests {
         };
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: Some("".into()),
             secondary_text_color: Some(DEFAULT_SECONDARY_TEXT_HEX.to_string()),
             default_card_prefix: None,
@@ -1561,6 +1618,8 @@ mod tests {
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: Some("blue".into()),
             secondary_text_color: None,
             default_card_prefix: None,
@@ -1582,6 +1641,8 @@ mod tests {
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: Some("#GGGGGG".into()),
             default_card_prefix: None,
@@ -1608,6 +1669,8 @@ mod tests {
         };
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: Some("".into()),
             secondary_text_color: Some("".into()),
             default_card_prefix: None,
@@ -1628,6 +1691,8 @@ mod tests {
         let mut config = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: Some("#D8DEE9".into()),
             secondary_text_color: Some("#A0A0A0".into()),
             default_card_prefix: None,
@@ -1645,6 +1710,180 @@ mod tests {
         let shown = AppConfigDto::from_config(&config, false);
         assert_eq!(shown.primary_text_color.as_deref(), Some("#D8DEE9"));
         assert_eq!(shown.secondary_text_color.as_deref(), Some("#A0A0A0"));
+    }
+
+    #[test]
+    fn test_has_non_default_values_true_for_accent_colors_only() {
+        let config = AppConfig {
+            focused_accent_color: Some("#FF0000".into()),
+            ..Default::default()
+        };
+        assert!(
+            has_non_default_values(&config),
+            "a config with only focused_accent_color set should be non-default"
+        );
+        let config = AppConfig {
+            unfocused_accent_color: Some("#00FF00".into()),
+            ..Default::default()
+        };
+        assert!(
+            has_non_default_values(&config),
+            "a config with only unfocused_accent_color set should be non-default"
+        );
+    }
+
+    #[test]
+    fn test_dto_from_config_shows_the_default_accent_hexes_when_unset() {
+        let config = AppConfig::default();
+        let dto = AppConfigDto::from_config(&config, false);
+        assert_eq!(
+            dto.focused_accent_color.as_deref(),
+            Some(DEFAULT_FOCUSED_ACCENT_HEX)
+        );
+        assert_eq!(
+            dto.unfocused_accent_color.as_deref(),
+            Some(DEFAULT_UNFOCUSED_ACCENT_HEX)
+        );
+    }
+
+    #[test]
+    fn test_dto_from_config_shows_the_configured_accent_colors() {
+        let config = AppConfig {
+            focused_accent_color: Some("#ff0000".into()),
+            unfocused_accent_color: Some("#00ff00".into()),
+            ..Default::default()
+        };
+        let dto = AppConfigDto::from_config(&config, false);
+        assert_eq!(dto.focused_accent_color.as_deref(), Some("#FF0000"));
+        assert_eq!(dto.unfocused_accent_color.as_deref(), Some("#00FF00"));
+    }
+
+    #[test]
+    fn test_dto_apply_to_writes_valid_accent_colors_back_uppercase() {
+        let mut config = AppConfig::default();
+        let dto = AppConfigDto {
+            background_highlight: None,
+            focused_accent_color: Some("#ff0000".into()),
+            unfocused_accent_color: Some("#00ff00".into()),
+            primary_text_color: None,
+            secondary_text_color: None,
+            default_card_prefix: None,
+            default_sprint_prefix: None,
+            storage_backend: None,
+            editing_format: None,
+            configuration_format: None,
+            configuration_location: None,
+            storage_location: None,
+        };
+        dto.apply_to(&mut config);
+        assert_eq!(config.focused_accent_color.as_deref(), Some("#FF0000"));
+        assert_eq!(config.unfocused_accent_color.as_deref(), Some("#00FF00"));
+    }
+
+    #[test]
+    fn test_dto_apply_to_resets_empty_or_default_hex_accent_colors_to_none() {
+        let mut config = AppConfig {
+            focused_accent_color: Some("#FF0000".into()),
+            unfocused_accent_color: Some("#00FF00".into()),
+            ..Default::default()
+        };
+        let dto = AppConfigDto {
+            background_highlight: None,
+            focused_accent_color: Some("".into()),
+            unfocused_accent_color: Some(DEFAULT_UNFOCUSED_ACCENT_HEX.to_string()),
+            primary_text_color: None,
+            secondary_text_color: None,
+            default_card_prefix: None,
+            default_sprint_prefix: None,
+            storage_backend: None,
+            editing_format: None,
+            configuration_format: None,
+            configuration_location: None,
+            storage_location: None,
+        };
+        dto.apply_to(&mut config);
+        assert_eq!(
+            config.focused_accent_color, None,
+            "an empty focused_accent_color resets to the built-in default"
+        );
+        assert_eq!(
+            config.unfocused_accent_color, None,
+            "the default unfocused hex resets to the built-in default"
+        );
+    }
+
+    #[test]
+    fn test_dto_validate_and_apply_rejects_invalid_accent_colors() {
+        let mut config = AppConfig::default();
+        let dto = AppConfigDto {
+            background_highlight: None,
+            focused_accent_color: Some("cyan".into()),
+            unfocused_accent_color: None,
+            primary_text_color: None,
+            secondary_text_color: None,
+            default_card_prefix: None,
+            default_sprint_prefix: None,
+            storage_backend: None,
+            editing_format: None,
+            configuration_format: None,
+            configuration_location: None,
+            storage_location: None,
+        };
+        let err = dto.validate_and_apply(&mut config).unwrap_err();
+        assert!(err.to_string().contains("focused_accent_color"));
+        assert!(err.to_string().contains("#RRGGBB"));
+        assert_eq!(
+            config.focused_accent_color, None,
+            "a rejected save changes nothing"
+        );
+
+        let mut config = AppConfig::default();
+        let dto = AppConfigDto {
+            background_highlight: None,
+            focused_accent_color: None,
+            unfocused_accent_color: Some("#GGGGGG".into()),
+            primary_text_color: None,
+            secondary_text_color: None,
+            default_card_prefix: None,
+            default_sprint_prefix: None,
+            storage_backend: None,
+            editing_format: None,
+            configuration_format: None,
+            configuration_location: None,
+            storage_location: None,
+        };
+        let err = dto.validate_and_apply(&mut config).unwrap_err();
+        assert!(err.to_string().contains("unfocused_accent_color"));
+        assert_eq!(
+            config.unfocused_accent_color, None,
+            "a rejected save changes nothing"
+        );
+    }
+
+    #[test]
+    fn test_dto_accent_colors_round_trips_through_validate_and_apply() {
+        let mut config = AppConfig::default();
+        let dto = AppConfigDto {
+            background_highlight: None,
+            focused_accent_color: Some("#FF0000".into()),
+            unfocused_accent_color: Some("#00FF00".into()),
+            primary_text_color: None,
+            secondary_text_color: None,
+            default_card_prefix: None,
+            default_sprint_prefix: None,
+            storage_backend: None,
+            editing_format: None,
+            configuration_format: None,
+            configuration_location: None,
+            storage_location: None,
+        };
+        dto.validate_and_apply(&mut config).unwrap();
+        assert_eq!(config.focused_accent_color.as_deref(), Some("#FF0000"));
+        assert_eq!(config.unfocused_accent_color.as_deref(), Some("#00FF00"));
+
+        let shown = AppConfigDto::from_config(&config, false);
+        assert_eq!(shown.focused_accent_color.as_deref(), Some("#FF0000"));
+        assert_eq!(shown.unfocused_accent_color.as_deref(), Some("#00FF00"));
     }
 
     #[test]
@@ -1819,6 +2058,8 @@ mod tests {
             };
             let dto = AppConfigDto {
                 background_highlight: Some(value.to_string()),
+                focused_accent_color: None,
+                unfocused_accent_color: None,
                 primary_text_color: None,
                 secondary_text_color: None,
                 ..AppConfigDto::from_config(&AppConfig::default(), false)
@@ -1899,6 +2140,8 @@ mod tests {
         for bad in ["#2E3", "2E3440", "blue", "#GGGGGG", " #2E3440", "default"] {
             let dto = AppConfigDto {
                 background_highlight: Some(bad.to_string()),
+                focused_accent_color: None,
+                unfocused_accent_color: None,
                 primary_text_color: None,
                 secondary_text_color: None,
                 ..AppConfigDto::from_config(&AppConfig::default(), false)
@@ -1929,6 +2172,8 @@ mod tests {
         };
         let dto = AppConfigDto {
             background_highlight: Some(String::new()),
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             ..AppConfigDto::from_config(&AppConfig::default(), false)
@@ -1965,6 +2210,8 @@ mod tests {
         let mut entity = AppConfig::default();
         let dto = AppConfigDto {
             background_highlight: Some("#2e3440".into()),
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             ..AppConfigDto::from_config(&AppConfig::default(), false)

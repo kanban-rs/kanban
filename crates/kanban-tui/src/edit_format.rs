@@ -349,6 +349,8 @@ mod tests {
     fn test_edit_format_json_serialize_round_trip() {
         let dto = AppConfigDto {
             background_highlight: Some("#2E3440".into()),
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("feat".into()),
@@ -374,6 +376,8 @@ mod tests {
     fn test_edit_format_toml_serialize_round_trip() {
         let dto = AppConfigDto {
             background_highlight: Some("#2E3440".into()),
+            focused_accent_color: None,
+            unfocused_accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("feat".into()),
