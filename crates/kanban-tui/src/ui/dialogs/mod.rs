@@ -9,7 +9,6 @@ pub(super) use columns::*;
 pub(super) use sprints::*;
 
 use crate::components::*;
-use crate::theme::*;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Style},
@@ -20,7 +19,12 @@ use ratatui::{
 /// Shared modal confirmation popup used by the delete dialogs: a centered
 /// bordered box with a yellow body message and the fixed key hint. Kept in one
 /// place so the two (board/column) delete confirmations cannot drift.
-pub(crate) fn render_confirm_popup(frame: &mut Frame, title: &str, body: String) {
+pub(crate) fn render_confirm_popup(
+    frame: &mut Frame,
+    title: &str,
+    body: String,
+    text_styles: crate::theme::TextStyles,
+) {
     let area = centered_rect(60, 40, frame.area());
     frame.render_widget(Clear, area);
     let block = Block::default()
@@ -39,7 +43,7 @@ pub(crate) fn render_confirm_popup(frame: &mut Frame, title: &str, body: String)
         chunks[0],
     );
     frame.render_widget(
-        Paragraph::new("Press ENTER/y to delete, n/ESC to cancel").style(label_text()),
+        Paragraph::new("Press ENTER/y to delete, n/ESC to cancel").style(text_styles.secondary),
         chunks[1],
     );
 }

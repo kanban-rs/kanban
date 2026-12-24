@@ -14,16 +14,19 @@ use uuid::Uuid;
 const RELATIONSHIP_BOX_HEIGHT: u16 = 7;
 const RELATIONSHIP_VIEWPORT_BORDER_HEIGHT: usize = 2;
 
-fn graph_load_marker(state: &LoadState<DependencyGraph>) -> Option<Line<'static>> {
+fn graph_load_marker(
+    state: &LoadState<DependencyGraph>,
+    text_styles: crate::theme::TextStyles,
+) -> Option<Line<'static>> {
     match state {
         LoadState::Loaded(_) => None,
         LoadState::NotLoaded => Some(Line::from(Span::styled(
             "  Relationships not loaded yet",
-            label_text(),
+            text_styles.secondary,
         ))),
         LoadState::Missing => Some(Line::from(Span::styled(
             "  Relationships not found",
-            label_text(),
+            text_styles.secondary,
         ))),
         LoadState::Failed(e) => Some(Line::from(Span::styled(
             format!("  Relationships failed to load: {e}"),
@@ -72,6 +75,7 @@ pub(super) fn render_relationship_boxes(
         &app.relationship.parents_list,
         viewport_height,
         highlight_bg,
+        app.text_styles(),
     );
     let parents_widget = Paragraph::new(parents_lines).block(parents_config.block());
     frame.render_widget(parents_widget, relationship_chunks[0]);
@@ -90,6 +94,7 @@ pub(super) fn render_relationship_boxes(
         &app.relationship.children_list,
         viewport_height,
         highlight_bg,
+        app.text_styles(),
     );
     let children_widget = Paragraph::new(children_lines).block(children_config.block());
     frame.render_widget(children_widget, relationship_chunks[1]);
@@ -104,7 +109,7 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                 let card_id = card.id;
 
                 let graph_state = app.model.graph_state();
-                let graph_marker = graph_load_marker(graph_state);
+                let graph_marker = graph_load_marker(graph_state, app.text_styles());
                 let (parents, children) = match graph_state.loaded() {
                     Some(graph) => (graph.parents(card_id), graph.children(card_id)),
                     None => (Vec::new(), Vec::new()),
@@ -143,7 +148,7 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
 
                     // Render sprint logs
                     let sprint_logs_config = FieldSectionConfig::new("Sprint History");
-                    let sprint_log_lines = build_sprint_logs_lines(card);
+                    let sprint_log_lines = build_sprint_logs_lines(card, app.text_styles());
                     let sprint_logs =
                         Paragraph::new(sprint_log_lines).block(sprint_logs_config.block());
                     frame.render_widget(sprint_logs, meta_chunks[1]);
@@ -152,7 +157,7 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                     let desc_config = FieldSectionConfig::new("Description")
                         .with_focus_indicator("Description [3]")
                         .focused(app.focus.card_focus == CardFocus::Description);
-                    let desc_lines = build_description_lines(card);
+                    let desc_lines = build_description_lines(card, app.text_styles());
                     let desc = Paragraph::new(desc_lines).block(desc_config.block());
                     frame.render_widget(desc, chunks[2]);
 
@@ -174,7 +179,7 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                     let desc_config = FieldSectionConfig::new("Description")
                         .with_focus_indicator("Description [3]")
                         .focused(app.focus.card_focus == CardFocus::Description);
-                    let desc_lines = build_description_lines(card);
+                    let desc_lines = build_description_lines(card, app.text_styles());
                     let desc = Paragraph::new(desc_lines).block(desc_config.block());
                     frame.render_widget(desc, chunks[2]);
 
@@ -206,7 +211,9 @@ fn render_metadata_section(
         .focused(app.focus.card_focus == CardFocus::Metadata);
     let meta_lines = match app.model.board_sprints_state(board.id) {
         LoadState::Loaded(sprints) => build_metadata_lines(card, board, sprints, &app.app_config),
-        other => load_state_body("Sprints", &other).into_iter().collect(),
+        other => load_state_body("Sprints", &other, app.text_styles())
+            .into_iter()
+            .collect(),
     };
     let meta = Paragraph::new(meta_lines).block(meta_config.block());
     frame.render_widget(meta, area);

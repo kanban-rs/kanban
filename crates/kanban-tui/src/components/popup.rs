@@ -1,4 +1,4 @@
-use crate::theme::{focused_border, popup_bg};
+use crate::theme::{focused_border, popup_bg, TextStyles};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     widgets::{Block, Borders, Clear, Paragraph},
@@ -58,6 +58,7 @@ pub fn render_input_popup(
     label: &str,
     input_text: &str,
     cursor_pos: usize,
+    text_styles: TextStyles,
 ) {
     let area = centered_rect(60, 30, frame.area());
 
@@ -85,7 +86,7 @@ pub fn render_input_popup(
     frame.render_widget(label_widget, chunks[0]);
 
     let input = Paragraph::new(input_text)
-        .style(crate::theme::normal_text())
+        .style(text_styles.normal)
         .block(Block::default().borders(Borders::ALL));
     frame.render_widget(input, chunks[1]);
 

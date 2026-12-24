@@ -28,16 +28,8 @@ pub fn active_item() -> Style {
         .add_modifier(Modifier::BOLD)
 }
 
-pub fn normal_text() -> Style {
-    Style::default().fg(NORMAL_TEXT)
-}
-
 pub fn error_text() -> Style {
     Style::default().fg(ERROR_COLOR)
-}
-
-pub fn label_text() -> Style {
-    Style::default().fg(LABEL_TEXT)
 }
 
 pub fn highlight_text() -> Style {

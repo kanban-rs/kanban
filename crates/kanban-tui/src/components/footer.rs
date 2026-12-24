@@ -1,5 +1,4 @@
 use crate::app::{App, AppMode};
-use crate::theme::*;
 use ratatui::{
     layout::Rect,
     style::{Color, Style},
@@ -33,9 +32,9 @@ pub fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
             Span::styled(search_text, Style::default().fg(Color::Yellow)),
             Span::styled(
                 format!("{:width$}", "", width = padding as usize),
-                label_text(),
+                app.text_styles().secondary,
             ),
-            Span::styled(help_text, label_text()),
+            Span::styled(help_text, app.text_styles().secondary),
         ]);
 
         let help = Paragraph::new(footer_line).block(Block::default().borders(Borders::ALL));
@@ -64,9 +63,9 @@ pub fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
             Span::styled(search_text, Style::default().fg(Color::White)),
             Span::styled(
                 format!("{:width$}", "", width = padding as usize),
-                label_text(),
+                app.text_styles().secondary,
             ),
-            Span::styled(help_text, label_text()),
+            Span::styled(help_text, app.text_styles().secondary),
         ]);
 
         let help = Paragraph::new(footer_line).block(Block::default().borders(Borders::ALL));
@@ -110,7 +109,7 @@ pub fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
         format!("{}{}{}", selection_prefix, keybindings, error_badge)
     };
     let help = Paragraph::new(help_text)
-        .style(label_text())
+        .style(app.text_styles().secondary)
         .block(Block::default().borders(Borders::ALL));
     frame.render_widget(help, area);
 }

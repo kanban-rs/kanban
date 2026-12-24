@@ -9,6 +9,7 @@ pub(crate) fn render_create_sprint_popup(app: &App, frame: &mut Frame) {
         "Sprint Name (optional):",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -19,6 +20,7 @@ pub(crate) fn render_set_sprint_prefix_popup(app: &App, frame: &mut Frame) {
         "Sprint Prefix:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -29,6 +31,7 @@ pub(crate) fn render_set_sprint_card_prefix_popup(app: &App, frame: &mut Frame) 
         "Card Prefix:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 

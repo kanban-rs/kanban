@@ -61,7 +61,10 @@ fn render_board_description_field(
     let desc_lines = if let Some(desc_text) = &board.description {
         crate::markdown_renderer::render_markdown(desc_text)
     } else {
-        vec![Line::from(Span::styled("No description", label_text()))]
+        vec![Line::from(Span::styled(
+            "No description",
+            app.text_styles().secondary,
+        ))]
     };
     let desc = Paragraph::new(desc_lines).block(desc_config.block());
     frame.render_widget(desc, area);
@@ -77,29 +80,30 @@ fn render_board_settings_section(
         .with_focus_indicator("Settings [3]")
         .focused(app.focus.board_focus == BoardFocus::Settings);
 
+    let text_styles = app.text_styles();
     let mut settings_lines = vec![
         if let Some(prefix) = &board.sprint_prefix {
-            metadata_line_styled("Sprint Prefix", prefix, active_item())
+            metadata_line_styled("Sprint Prefix", prefix, active_item(), text_styles)
         } else {
             Line::from(vec![
-                Span::styled("Sprint Prefix: ", label_text()),
+                Span::styled("Sprint Prefix: ", app.text_styles().secondary),
                 Span::styled(
                     app.app_config.effective_default_sprint_prefix().to_string(),
-                    normal_text(),
+                    app.text_styles().normal,
                 ),
-                Span::styled(" (default)", label_text()),
+                Span::styled(" (default)", app.text_styles().secondary),
             ])
         },
         if let Some(prefix) = &board.card_prefix {
-            metadata_line_styled("Card Prefix", prefix, active_item())
+            metadata_line_styled("Card Prefix", prefix, active_item(), text_styles)
         } else {
             Line::from(vec![
-                Span::styled("Card Prefix: ", label_text()),
+                Span::styled("Card Prefix: ", app.text_styles().secondary),
                 Span::styled(
                     app.app_config.effective_default_card_prefix().to_string(),
-                    normal_text(),
+                    app.text_styles().normal,
                 ),
-                Span::styled(" (default)", label_text()),
+                Span::styled(" (default)", app.text_styles().secondary),
             ])
         },
     ];
@@ -112,6 +116,7 @@ fn render_board_settings_section(
                 "Active Sprint Card Prefix",
                 sprint_prefix,
                 Style::default().fg(Color::Cyan),
+                text_styles,
             ));
         }
     }
@@ -123,6 +128,7 @@ fn render_board_settings_section(
             .sprint_duration_days
             .map(|d| format!("{} days", d))
             .unwrap_or_else(|| "(not set)".to_string()),
+        text_styles,
     ));
 
     let available_names: Vec<&str> = board
@@ -133,7 +139,11 @@ fn render_board_settings_section(
         .collect();
 
     if !available_names.is_empty() {
-        settings_lines.push(metadata_line("Sprint Names", available_names.join(", ")));
+        settings_lines.push(metadata_line(
+            "Sprint Names",
+            available_names.join(", "),
+            text_styles,
+        ));
     }
 
     let settings = Paragraph::new(settings_lines).block(settings_config.block());
@@ -160,7 +170,7 @@ fn render_board_sprints_list(
             if board_sprints.is_empty() {
                 sprint_lines.push(Line::from(Span::styled(
                     "  No sprints yet. Press 'n' to create one!",
-                    label_text(),
+                    app.text_styles().secondary,
                 )));
             } else {
                 let all_cards = app.controller.live_cards().loaded().copied().unwrap_or(&[]);
@@ -185,7 +195,7 @@ fn render_board_sprints_list(
                     let is_active_sprint = board.active_sprint_id == Some(sprint.id);
                     let is_ended = sprint.is_ended(chrono::Utc::now());
 
-                    let mut base_style = normal_text();
+                    let mut base_style = app.text_styles().normal;
                     if is_selected && is_focused {
                         base_style = base_style.bg(highlight_bg);
                     }
@@ -196,7 +206,7 @@ fn render_board_sprints_list(
                             sprint_status_style(sprint.status),
                         ),
                         Span::styled(sprint_name, base_style),
-                        Span::styled(format!(" ({})", card_count), label_text()),
+                        Span::styled(format!(" ({})", card_count), app.text_styles().secondary),
                     ];
 
                     if is_active_sprint {
@@ -222,6 +232,7 @@ fn render_board_sprints_list(
         _ => sprint_lines.extend(load_state_body(
             "Sprints",
             &board_sprints_view.as_ref().map(Vec::as_slice),
+            app.text_styles(),
         )),
     }
 
@@ -246,6 +257,7 @@ fn render_board_columns_list(
     area: Rect,
 ) {
     let highlight_bg = app.highlight_bg();
+    let text_styles = app.text_styles();
 
     let columns_config = FieldSectionConfig::new("Columns")
         .with_focus_indicator("Columns [5]")
@@ -264,7 +276,7 @@ fn render_board_columns_list(
             if board_columns.is_empty() {
                 column_lines.push(Line::from(Span::styled(
                     columns_empty_state_message(total_columns),
-                    label_text(),
+                    app.text_styles().secondary,
                 )));
             } else {
                 let all_cards = app.controller.live_cards().loaded().copied().unwrap_or(&[]);
@@ -302,25 +314,31 @@ fn render_board_columns_list(
                         .filter(|c| c.column_id == column.id)
                         .count();
 
-                    let mut base_style = normal_text();
+                    let mut base_style = app.text_styles().normal;
                     if is_selected && is_focused {
                         base_style = base_style.bg(highlight_bg);
                     }
 
                     let mut spans = vec![
-                        Span::styled(format!("{}. ", column.position + 1), label_text()),
+                        Span::styled(
+                            format!("{}. ", column.position + 1),
+                            app.text_styles().secondary,
+                        ),
                         Span::styled(column.name.clone(), base_style),
-                        Span::styled(format!(" ({})", card_count), label_text()),
+                        Span::styled(format!(" ({})", card_count), app.text_styles().secondary),
                     ];
                     if let Some(suffix) = column_status_suffix(column, primary_completion_id) {
-                        spans.push(Span::styled(format!(" {}", suffix), label_text()));
+                        spans.push(Span::styled(
+                            format!(" {}", suffix),
+                            app.text_styles().secondary,
+                        ));
                     }
 
                     column_lines.push(Line::from(spans));
                 }
             }
         }
-        other => column_lines.extend(load_state_body("Columns", &other)),
+        other => column_lines.extend(load_state_body("Columns", &other, text_styles)),
     }
 
     let columns_widget = Paragraph::new(column_lines).block(columns_config.block());
