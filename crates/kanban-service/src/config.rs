@@ -135,6 +135,33 @@ pub fn save_background_highlight(
     save_to(&persisted, &path)
 }
 
+/// Resets every color key — background highlight, primary and secondary text
+/// colors, focused and unfocused accent colors — back to the built-in default
+/// and persists the result.
+///
+/// Loads the config from disk, clears the five color keys via
+/// [`AppConfig::clear_all_colors`], and saves — leaving every other key
+/// untouched. Mirrors [`save_background_highlight`]: clearing a key is always
+/// valid, so this never fails on color values; it errors only when no config
+/// location is configured or the file cannot be read or written. Deliberately
+/// free of any TUI dependency so a CLI command can expose it later.
+pub fn reset_all_colors(config: &AppConfig) -> CoreResult<()> {
+    let location = effective_configuration_location(config);
+    if location.is_empty() {
+        return Err(kanban_core::CoreError::Config(
+            "No configuration location configured".to_string(),
+        ));
+    }
+    let path = PathBuf::from(location);
+    let mut persisted = if path.exists() {
+        try_load_from(&path)?
+    } else {
+        AppConfig::default()
+    };
+    persisted.clear_all_colors();
+    save_to(&persisted, &path)
+}
+
 pub fn move_config(old_path: &Path, new_path: &Path) -> CoreResult<()> {
     if old_path == new_path || !old_path.exists() {
         return Ok(());
@@ -2015,6 +2042,117 @@ mod tests {
         if effective_configuration_location(&config).is_empty() {
             let err =
                 save_background_highlight(&config, Some("#2e3440".parse().unwrap())).unwrap_err();
+            assert!(err.to_string().contains("No configuration location"));
+        }
+    }
+
+    #[test]
+    fn test_reset_all_colors_clears_every_color_key_and_persists() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "background_highlight = \"#2E3440\"\n\
+             primary_text_color = \"#D8DEE9\"\n\
+             secondary_text_color = \"#A0A0A0\"\n\
+             focused_accent_color = \"#FF0000\"\n\
+             unfocused_accent_color = \"#00FF00\"\n",
+        )
+        .unwrap();
+        let config = AppConfig {
+            configuration_location: Some(path.display().to_string()),
+            ..Default::default()
+        };
+
+        reset_all_colors(&config).unwrap();
+
+        let loaded = load_from(&path);
+        assert_eq!(loaded.background_highlight, None);
+        assert_eq!(loaded.primary_text_color, None);
+        assert_eq!(loaded.secondary_text_color, None);
+        assert_eq!(loaded.focused_accent_color, None);
+        assert_eq!(loaded.unfocused_accent_color, None);
+        let raw = std::fs::read_to_string(&path).unwrap();
+        assert!(!raw.contains("background_highlight"));
+        assert!(!raw.contains("primary_text_color"));
+        assert!(!raw.contains("secondary_text_color"));
+        assert!(!raw.contains("focused_accent_color"));
+        assert!(!raw.contains("unfocused_accent_color"));
+    }
+
+    #[test]
+    fn test_reset_all_colors_preserves_non_color_keys() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "default_card_prefix = \"feat\"\n\
+             board_sort_field = \"Name\"\n\
+             primary_text_color = \"#D8DEE9\"\n\
+             focused_accent_color = \"#FF0000\"\n",
+        )
+        .unwrap();
+        let config = AppConfig {
+            configuration_location: Some(path.display().to_string()),
+            ..Default::default()
+        };
+
+        reset_all_colors(&config).unwrap();
+
+        let loaded = load_from(&path);
+        assert_eq!(loaded.default_card_prefix.as_deref(), Some("feat"));
+        assert_eq!(loaded.board_sort_field.as_deref(), Some("Name"));
+        assert_eq!(loaded.primary_text_color, None);
+        assert_eq!(loaded.focused_accent_color, None);
+    }
+
+    #[test]
+    fn test_reset_all_colors_refuses_to_overwrite_an_unparseable_file() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "not = [valid").unwrap();
+        let before = std::fs::read_to_string(&path).unwrap();
+        let config = AppConfig {
+            configuration_location: Some(path.display().to_string()),
+            ..Default::default()
+        };
+
+        let result = reset_all_colors(&config);
+
+        assert!(result.is_err());
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(before, after, "the unparseable file must be left untouched");
+    }
+
+    #[test]
+    fn test_reset_all_colors_json_round_trip() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.json");
+        std::fs::write(
+            &path,
+            r##"{"primary_text_color": "#D8DEE9", "focused_accent_color": "#FF0000"}"##,
+        )
+        .unwrap();
+        let config = AppConfig {
+            configuration_location: Some(path.display().to_string()),
+            ..Default::default()
+        };
+
+        reset_all_colors(&config).unwrap();
+
+        let loaded = load_from(&path);
+        assert_eq!(loaded.primary_text_color, None);
+        assert_eq!(loaded.focused_accent_color, None);
+    }
+
+    #[test]
+    fn test_reset_all_colors_errors_without_a_configuration_location() {
+        let config = AppConfig {
+            configuration_location: Some(String::new()),
+            ..Default::default()
+        };
+        if effective_configuration_location(&config).is_empty() {
+            let err = reset_all_colors(&config).unwrap_err();
             assert!(err.to_string().contains("No configuration location"));
         }
     }
