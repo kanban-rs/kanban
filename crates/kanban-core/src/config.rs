@@ -526,6 +526,120 @@ mod tests {
     }
 
     #[test]
+    fn test_text_color_is_none_when_unset() {
+        let config = AppConfig::default();
+        assert_eq!(config.text_color(), None);
+    }
+
+    #[test]
+    fn test_text_color_parses_a_valid_value_case_insensitively() {
+        let lower = AppConfig {
+            text_color: Some("#d8dee9".into()),
+            ..Default::default()
+        };
+        let upper = AppConfig {
+            text_color: Some("#D8DEE9".into()),
+            ..Default::default()
+        };
+        let expected = Some(crate::HexColor {
+            r: 0xD8,
+            g: 0xDE,
+            b: 0xE9,
+        });
+        assert_eq!(lower.text_color(), expected);
+        assert_eq!(upper.text_color(), expected);
+    }
+
+    #[test]
+    fn test_text_color_is_none_for_an_invalid_value() {
+        for raw in ["blue", "#2E3", "2E3440", ""] {
+            let config = AppConfig {
+                text_color: Some(raw.into()),
+                ..Default::default()
+            };
+            assert_eq!(
+                config.text_color(),
+                None,
+                "expected None for text_color {raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_secondary_text_color_is_none_when_unset() {
+        let config = AppConfig::default();
+        assert_eq!(config.secondary_text_color(), None);
+    }
+
+    #[test]
+    fn test_secondary_text_color_parses_a_valid_value_case_insensitively() {
+        let lower = AppConfig {
+            secondary_text_color: Some("#a0a0a0".into()),
+            ..Default::default()
+        };
+        let upper = AppConfig {
+            secondary_text_color: Some("#A0A0A0".into()),
+            ..Default::default()
+        };
+        let expected = Some(crate::HexColor {
+            r: 0xA0,
+            g: 0xA0,
+            b: 0xA0,
+        });
+        assert_eq!(lower.secondary_text_color(), expected);
+        assert_eq!(upper.secondary_text_color(), expected);
+    }
+
+    #[test]
+    fn test_secondary_text_color_is_none_for_an_invalid_value() {
+        for raw in ["grey", "#GGGGGG"] {
+            let config = AppConfig {
+                secondary_text_color: Some(raw.into()),
+                ..Default::default()
+            };
+            assert_eq!(
+                config.secondary_text_color(),
+                None,
+                "expected None for secondary_text_color {raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_appconfig_omits_text_color_keys_when_none() {
+        let config = AppConfig::default();
+        let serialized = serde_json::to_string(&config).unwrap();
+        assert!(!serialized.contains("text_color"));
+        assert!(!serialized.contains("secondary_text_color"));
+    }
+
+    #[test]
+    fn test_appconfig_text_color_keys_round_trip_through_json() {
+        let config = AppConfig {
+            text_color: Some("#D8DEE9".into()),
+            secondary_text_color: Some("#A0A0A0".into()),
+            ..Default::default()
+        };
+        let serialized = serde_json::to_string(&config).unwrap();
+        let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(deserialized.text_color, Some("#D8DEE9".into()));
+        assert_eq!(deserialized.secondary_text_color, Some("#A0A0A0".into()));
+    }
+
+    #[test]
+    fn test_appconfig_deserializes_invalid_text_colors_without_losing_other_keys() {
+        let deserialized: AppConfig = serde_json::from_str(
+            r##"{"text_color":"blue","secondary_text_color":"#GGGGGG","default_card_prefix":"feat"}"##,
+        )
+        .unwrap();
+        assert_eq!(deserialized.default_card_prefix, Some("feat".into()));
+        assert_eq!(deserialized.text_color, Some("blue".into()));
+        assert_eq!(deserialized.secondary_text_color, Some("#GGGGGG".into()));
+        assert_eq!(deserialized.text_color(), None);
+        assert_eq!(deserialized.secondary_text_color(), None);
+    }
+
+    #[test]
     fn test_server_addr_round_trips_through_json() {
         let config = AppConfig {
             server_addr: Some("0.0.0.0:5175".into()),
