@@ -183,6 +183,12 @@ Every box in the app — the Projects/Tasks panels, the section boxes in the det
 
 ---
 
+## Resetting colours
+
+If a config value makes the UI hard to read, you do not need to edit the file by hand. Open Settings (`S`) and press `r` to reset every colour — background highlight, text colours, and accent colours — back to the built-in defaults. The change applies immediately and is written to the config file, confirmed by an “All colors reset to defaults” banner. The binding appears in the Settings view footer and the help popup.
+
+---
+
 ## Features
 
 ### Boards & Cards
