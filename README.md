@@ -168,7 +168,18 @@ If the built-in text colours are hard to read against your terminal palette, set
     primary_text_color = "#D8DEE9"
     secondary_text_color = "#A0A0A0"
 
-`primary_text_color` is the primary text; `secondary_text_color` is de-emphasized text (labels, suffixes, hints). Both are optional and take the full `#RRGGBB` form (either case, written back uppercase). Unset, empty, or invalid values fall back to the built-in defaults (terminal white and dark gray); an invalid value never prevents the config from loading. Borders, priority, points, and status colours stay built-in.
+`primary_text_color` is the primary text; `secondary_text_color` is de-emphasized text (labels, suffixes, hints). Both are optional and take the full `#RRGGBB` form (either case, written back uppercase). Unset, empty, or invalid values fall back to the built-in defaults (terminal white and dark gray); an invalid value never prevents the config from loading. Priority, points, and status colours stay built-in.
+
+---
+
+## Accent colours (box borders and titles)
+
+Every box in the app — the Projects/Tasks panels, the section boxes in the detail views, popups, and the selection list — draws its border in a focus accent: cyan when the box is focused, white when it is not. Each box's title inherits its border's colour. To change them, set them in the kanban config file (same path as `background_highlight` above):
+
+    focused_accent_color = "#00FF00"
+    unfocused_accent_color = "#888888"
+
+`focused_accent_color` styles the border and title of the focused box; `unfocused_accent_color` styles the border and title of unfocused boxes. Both are optional and take the full `#RRGGBB` form (either case, written back uppercase). Unset, empty, or invalid values fall back to the built-in defaults (terminal cyan and white); an invalid value never prevents the config from loading — it is ignored with a warning in the error log (F12). The insert-mode border (red) and the deleted-view border (yellow) stay built-in, as do priority, points, and status colours.
 
 ---
 
