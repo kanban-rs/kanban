@@ -69,6 +69,7 @@ fn classify(action: &KeybindingAction) -> Purity {
         | Redo
         | OpenSettings
         | ExportBoards
+        | ResetColors
         | CopyBranchName
         | CopyGitCheckoutCommand
         | ConfirmPrefixCollision
