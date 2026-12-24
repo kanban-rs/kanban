@@ -102,7 +102,10 @@ fn test_configured_unfocused_accent_reaches_the_unfocused_panel_border_and_title
 
     // The focused Tasks panel is untouched by the unfocused accent.
     let tasks_corner = find_symbol_xs(&buffer, 0, "┌");
-    assert_eq!(fg_at(&buffer, *tasks_corner.last().unwrap(), 0), Color::Cyan);
+    assert_eq!(
+        fg_at(&buffer, *tasks_corner.last().unwrap(), 0),
+        Color::Cyan
+    );
 }
 
 #[test]
@@ -113,7 +116,10 @@ fn test_unset_accent_colors_render_the_built_in_defaults() {
     // Unfocused Projects panel: built-in white; focused Tasks panel: built-in cyan.
     assert_eq!(fg_at(&buffer, 0, 0), Color::White);
     let tasks_corner = find_symbol_xs(&buffer, 0, "┌");
-    assert_eq!(fg_at(&buffer, *tasks_corner.last().unwrap(), 0), Color::Cyan);
+    assert_eq!(
+        fg_at(&buffer, *tasks_corner.last().unwrap(), 0),
+        Color::Cyan
+    );
 }
 
 #[test]
