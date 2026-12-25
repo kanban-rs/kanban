@@ -8,8 +8,16 @@ on:
     - cron: "0 6 * * 1"
   pull_request:
     branches: [ develop, master ]
-    # Every PR gets the fast build-only variant (~5 min, no paths filter), so
-    # the aarch64-darwin signal is visible on every PR into master.
+    # Scope the PR trigger to the build's inputs. The derivation compiles a
+    # fixed v0.13.1 tarball, so only a PR that changes the pin or this job
+    # definition can alter the aarch64-darwin outcome; for every other PR the
+    # result is identical to all concurrent PRs. Running it repo-wide only
+    # exposes unrelated PRs to macOS-runner provisioning flakiness (jobs that
+    # never clear "Set up job" and are reaped at ~15 min). The weekly schedule
+    # and post-merge push runs already provide the nixpkgs-freshness signal.
+    paths:
+      - ".github/ci/**"
+      - ".github/workflows/macos-cross-check.yml"
   push:
     branches: [ develop, master ]
     # After a merge, re-run the FULL derivation (doCheck on, ~40 min) so the
