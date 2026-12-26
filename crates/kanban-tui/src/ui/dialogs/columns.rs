@@ -41,12 +41,12 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
     );
 
     let input = Paragraph::new(app.input.as_str())
-        .style(crate::theme::normal_text())
+        .style(app.text_styles().normal)
         .block(
             Block::default()
                 .borders(Borders::ALL)
                 .border_style(if name_focused {
-                    crate::theme::focused_border()
+                    app.accent_styles().focused
                 } else {
                     unfocused_border
                 }),
@@ -72,7 +72,7 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
             let style = if Some(idx) == selected {
                 bold_highlight()
             } else {
-                normal_text()
+                app.text_styles().normal
             };
             ListItem::new(*label).style(style)
         })
@@ -81,7 +81,7 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
         if name_focused {
             unfocused_border
         } else {
-            crate::theme::focused_border()
+            app.accent_styles().focused
         },
     ));
     frame.render_widget(list, chunks[3]);
@@ -94,6 +94,7 @@ pub(crate) fn render_rename_column_popup(app: &App, frame: &mut Frame) {
         "New Column Name:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -109,6 +110,7 @@ pub(crate) fn render_delete_column_confirm_popup(_app: &App, frame: &mut Frame) 
         "Delete Column",
         "Are you sure you want to delete this column?\nAll cards will be moved to the first column."
             .to_string(),
+        _app.text_styles(),
     );
 }
 
@@ -132,7 +134,7 @@ pub(crate) fn render_select_task_list_view_popup(app: &App, frame: &mut Frame) {
             let style = if Some(idx) == selected {
                 bold_highlight()
             } else {
-                normal_text()
+                app.text_styles().normal
             };
             let is_current = current_view == Some(*view);
             let view_name = match view {
@@ -162,5 +164,12 @@ pub(crate) fn render_select_task_list_view_popup(app: &App, frame: &mut Frame) {
         })
         .collect();
 
-    render_selection_popup_with_list_items(frame, "Select Task List View", items, 50, 40);
+    render_selection_popup_with_list_items(
+        frame,
+        "Select Task List View",
+        items,
+        50,
+        40,
+        app.accent_styles(),
+    );
 }

@@ -42,7 +42,7 @@ pub(super) fn render_projects_panel(app: &App, frame: &mut Frame, area: Rect) {
     let boards_slice = boards_state.as_ref().map(Vec::as_slice);
     let boards: &[Board] = boards_slice.loaded().copied().unwrap_or(&[]);
 
-    if let Some(marker) = crate::ui::load_state_body("Projects", &boards_slice) {
+    if let Some(marker) = crate::ui::load_state_body("Projects", &boards_slice, app.text_styles()) {
         lines.push(marker);
     } else if boards.is_empty() {
         let empty = if archived_view {
@@ -50,7 +50,7 @@ pub(super) fn render_projects_panel(app: &App, frame: &mut Frame, area: Rect) {
         } else {
             "No projects yet. Press 'n' to create one!"
         };
-        lines.push(Line::from(Span::styled(empty, label_text())));
+        lines.push(Line::from(Span::styled(empty, app.text_styles().secondary)));
     } else {
         let viewport_height = area.height.saturating_sub(2) as usize;
         // Reserve room for the indicator rows themselves (mirroring the card
@@ -72,7 +72,7 @@ pub(super) fn render_projects_panel(app: &App, frame: &mut Frame, area: Rect) {
 
         for idx in &render_info.visible_indices {
             if let Some(board) = boards.get(*idx) {
-                let config = ListItemConfig::new(highlight_bg)
+                let config = ListItemConfig::new(highlight_bg, app.text_styles())
                     .selected(selected_idx == Some(*idx))
                     .focused(app.focus.active == Focus::Boards)
                     .active(app.selection.active_board_id == Some(board.id));
@@ -105,7 +105,8 @@ pub(super) fn render_projects_panel(app: &App, frame: &mut Frame, area: Rect) {
     let boards_focused = app.focus.active == Focus::Boards;
     let mut panel_config = PanelConfig::new(title.as_str())
         .with_focus_indicator(focus_title.as_str())
-        .focused(boards_focused);
+        .focused(boards_focused)
+        .with_accent(app.accent_styles());
     if archived_view && boards_focused {
         panel_config = panel_config.with_custom_border_style(deleted_view_focused_border());
     }

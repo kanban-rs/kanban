@@ -1,7 +1,6 @@
 use crate::app::App;
 use crate::components::centered_rect;
 use crate::components::ListItemConfig;
-use crate::theme::*;
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
@@ -35,7 +34,7 @@ pub fn render_help_popup(app: &App, frame: &mut Frame) {
     let block = Block::default()
         .title("Help - Keybindings for Current Context")
         .borders(Borders::ALL)
-        .border_style(focused_border());
+        .border_style(app.accent_styles().focused);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -91,7 +90,7 @@ pub fn render_help_popup(app: &App, frame: &mut Frame) {
         .filter_map(|&i| {
             let binding = context.bindings.get(i)?;
             let is_selected = selected_idx == Some(i);
-            let config = ListItemConfig::new(highlight_bg)
+            let config = ListItemConfig::new(highlight_bg, app.text_styles())
                 .selected(is_selected)
                 .focused(true);
             let prefix = config.item_prefix();

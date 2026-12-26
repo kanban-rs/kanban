@@ -15,7 +15,7 @@ use crate::components::{set_text_field_caret, text_field_content};
 use crate::theme::*;
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Color, Modifier},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
@@ -97,7 +97,7 @@ pub fn render_manage_labels_popup(app: &App, frame: &mut Frame) {
     let outer_block = Block::default()
         .title("Labels")
         .borders(Borders::ALL)
-        .border_style(focused_border())
+        .border_style(app.accent_styles().focused)
         .style(popup_bg());
     let inner_rect = outer_block.inner(area);
     frame.render_widget(outer_block, area);
@@ -147,6 +147,7 @@ pub fn render_manage_labels_popup(app: &App, frame: &mut Frame) {
         focus,
         !app.input.as_str().is_empty(),
         create_insert,
+        app,
     );
 }
 
@@ -183,15 +184,15 @@ fn render_section(
         if insert_mode {
             insert_border()
         } else {
-            focused_border()
+            app.accent_styles().focused
         }
     } else {
-        unfocused_border()
+        app.accent_styles().unfocused
     };
     let title_style = if focused {
         bold_highlight()
     } else {
-        normal_text()
+        app.text_styles().normal
     };
     let block = Block::default()
         .title(Line::from(Span::styled(title.to_string(), title_style)))
@@ -253,15 +254,20 @@ fn render_row(
     app: &App,
 ) -> Line<'static> {
     let style = if is_selected {
-        normal_text().bg(highlight_bg)
+        app.text_styles().normal.bg(highlight_bg)
     } else {
-        normal_text()
+        app.text_styles().normal
     };
     match row {
         // The internal divisor between the applied and not-applied groups: a
         // full-width muted dash line (never selected).
-        LabelRow::Divider => Line::from(Span::styled("─".repeat(width.max(1)), normal_text())),
-        LabelRow::Note(text) => Line::from(Span::styled(format!("  {text}"), normal_text())),
+        LabelRow::Divider => Line::from(Span::styled(
+            "─".repeat(width.max(1)),
+            app.text_styles().normal,
+        )),
+        LabelRow::Note(text) => {
+            Line::from(Span::styled(format!("  {text}"), app.text_styles().normal))
+        }
         LabelRow::Label(i) => {
             let item = &app.label_manager.rows[i];
             let (mark, listing) = applied_mark(&item.name, app);
@@ -277,13 +283,18 @@ fn render_row(
                 Span::styled(item.name.clone(), style),
             ];
             if !trailing.is_empty() {
-                spans.push(Span::styled(format!("  {trailing}"), normal_text()));
+                spans.push(Span::styled(
+                    format!("  {trailing}"),
+                    app.text_styles().normal,
+                ));
             }
             Line::from(spans)
         }
-        LabelRow::Create => {
-            text_field_content(app.input.as_str(), "Type label name...", normal_text())
-        }
+        LabelRow::Create => text_field_content(
+            app.input.as_str(),
+            "Type label name...",
+            app.text_styles().normal,
+        ),
     }
 }
 
@@ -328,12 +339,10 @@ fn render_hint(
     focus: Section,
     create_has_text: bool,
     create_insert: bool,
+    app: &App,
 ) {
-    let hint = Paragraph::new(hint_text(focus, create_has_text, create_insert)).style(
-        Style::default()
-            .fg(NORMAL_TEXT)
-            .add_modifier(Modifier::ITALIC),
-    );
+    let hint = Paragraph::new(hint_text(focus, create_has_text, create_insert))
+        .style(app.text_styles().normal.add_modifier(Modifier::ITALIC));
     frame.render_widget(hint, area);
 }
 

@@ -52,13 +52,20 @@ impl SelectionDialog for PriorityDialog {
                 let style = if Some(idx) == selected {
                     bold_highlight()
                 } else {
-                    normal_text()
+                    app.text_styles().normal
                 };
                 ListItem::new(format!("{:?}", priority)).style(style)
             })
             .collect();
 
-        render_selection_popup_with_list_items(frame, "Set Priority", items, 30, 40);
+        render_selection_popup_with_list_items(
+            frame,
+            "Set Priority",
+            items,
+            30,
+            40,
+            app.accent_styles(),
+        );
     }
 }
 
@@ -101,14 +108,14 @@ impl SelectionDialog for BulkPriorityDialog {
                 let style = if Some(idx) == selected {
                     bold_highlight()
                 } else {
-                    normal_text()
+                    app.text_styles().normal
                 };
                 ListItem::new(format!("{:?}", priority)).style(style)
             })
             .collect();
 
         let title = format!("Set Priority ({} cards)", self.count);
-        render_selection_popup_with_list_items(frame, &title, items, 35, 40);
+        render_selection_popup_with_list_items(frame, &title, items, 35, 40, app.accent_styles());
     }
 }
 
@@ -157,6 +164,8 @@ impl SelectionDialog for SortFieldDialog {
             60,
             50,
             app.highlight_bg(),
+            app.text_styles(),
+            app.accent_styles(),
         );
     }
 }
@@ -211,6 +220,8 @@ impl SelectionDialog for BoardSortFieldDialog {
             60,
             50,
             app.highlight_bg(),
+            app.text_styles(),
+            app.accent_styles(),
         );
     }
 }
@@ -305,7 +316,7 @@ impl SelectionDialog for CarryOverSprintDialog {
                         )));
                     }
                 }
-                other => lines.extend(load_state_body("Sprints", &other)),
+                other => lines.extend(load_state_body("Sprints", &other, app.text_styles())),
             }
         }
 
@@ -393,7 +404,9 @@ impl SelectionDialog for SprintAssignDialog {
                     app.highlight_bg(),
                 );
             }
-            other => render_unavailable_panel(frame, chunks[1], "Sprint", &other),
+            other => {
+                render_unavailable_panel(frame, chunks[1], "Sprint", &other, app.text_styles())
+            }
         }
     }
 }
@@ -427,12 +440,19 @@ impl SelectionDialog for ColumnDefaultStatusDialog {
                 let style = if Some(idx) == selected {
                     bold_highlight()
                 } else {
-                    normal_text()
+                    app.text_styles().normal
                 };
                 ListItem::new(*label).style(style)
             })
             .collect();
 
-        render_selection_popup_with_list_items(frame, "Set Default Status", items, 30, 40);
+        render_selection_popup_with_list_items(
+            frame,
+            "Set Default Status",
+            items,
+            30,
+            40,
+            app.accent_styles(),
+        );
     }
 }

@@ -19,7 +19,7 @@ pub(super) fn render_sprint_detail_view(app: &mut App, frame: &mut Frame, area: 
     let sprint = match app.model.sprint_by_id_state(active_sprint_id) {
         LoadState::Loaded(s) => s.clone(),
         other => {
-            render_unavailable_panel(frame, area, "Sprint", &other);
+            render_unavailable_panel(frame, area, "Sprint", &other, app.text_styles());
             return;
         }
     };
@@ -43,59 +43,71 @@ fn render_sprint_detail_metadata(
     board: &kanban_domain::Board,
 ) {
     let mut lines = vec![];
-    lines.extend(sprint_header_lines(sprint, board));
-    lines.extend(sprint_date_lines(sprint));
+    let text_styles = app.text_styles();
+    lines.extend(sprint_header_lines(sprint, board, text_styles));
+    lines.extend(sprint_date_lines(sprint, text_styles));
     lines.push(Line::from(""));
     lines.extend(sprint_card_assignment_lines(app, sprint, board));
     lines.push(Line::from(""));
-    lines.extend(sprint_prefix_lines(sprint));
-    lines.extend(sprint_timestamp_lines(sprint));
+    lines.extend(sprint_prefix_lines(sprint, text_styles));
+    lines.extend(sprint_timestamp_lines(sprint, app.text_styles()));
 
     let content = Paragraph::new(lines).block(
         Block::default()
             .borders(Borders::ALL)
-            .border_style(focused_border())
+            .border_style(app.accent_styles().focused)
             .title("Sprint Details"),
     );
     frame.render_widget(content, area);
 }
 
-fn sprint_header_lines(sprint: &Sprint, board: &kanban_domain::Board) -> Vec<Line<'static>> {
+fn sprint_header_lines(
+    sprint: &Sprint,
+    board: &kanban_domain::Board,
+    text_styles: crate::theme::TextStyles,
+) -> Vec<Line<'static>> {
     let sprint_name = sprint.formatted_name(board, None);
     let mut lines = vec![
-        metadata_line_styled("Sprint", sprint_name, bold_highlight()),
+        metadata_line_styled("Sprint", sprint_name, bold_highlight(), text_styles),
         Line::from(""),
         metadata_line_styled(
             "Status",
             format!("{:?}", sprint.status),
             sprint_status_style(sprint.status),
+            text_styles,
         ),
-        metadata_line("Sprint Number", sprint.sprint_number.to_string()),
+        metadata_line(
+            "Sprint Number",
+            sprint.sprint_number.to_string(),
+            text_styles,
+        ),
     ];
     if let Some(name) = sprint.get_name(board) {
-        lines.push(metadata_line("Name", name.to_string()));
+        lines.push(metadata_line("Name", name.to_string(), text_styles));
     }
     lines
 }
 
-fn sprint_date_lines(sprint: &Sprint) -> Vec<Line<'static>> {
+fn sprint_date_lines(sprint: &Sprint, text_styles: crate::theme::TextStyles) -> Vec<Line<'static>> {
     let mut lines = vec![];
     if let Some(start) = sprint.start_date {
         lines.push(metadata_line(
             "Start Date",
             start.format("%Y-%m-%d %H:%M UTC").to_string(),
+            text_styles,
         ));
     }
     if let Some(end) = sprint.end_date {
         let end_style = if sprint.is_ended(chrono::Utc::now()) {
             Style::default().fg(Color::Red)
         } else {
-            normal_text()
+            text_styles.normal
         };
         lines.push(metadata_line_styled(
             "End Date",
             end.format("%Y-%m-%d %H:%M UTC").to_string(),
             end_style,
+            text_styles,
         ));
     }
     lines
@@ -115,26 +127,37 @@ fn sprint_card_assignment_lines(
         .iter()
         .filter(|c| c.sprint_id == Some(sprint.id))
         .count();
+    let text_styles = app.text_styles();
     let mut lines = vec![metadata_line_styled(
         "Cards Assigned",
         card_count.to_string(),
         Style::default()
             .fg(Color::Cyan)
             .add_modifier(Modifier::BOLD),
+        text_styles,
     )];
     if board.active_sprint_id == Some(sprint.id) {
-        lines.push(metadata_line_styled("Active Sprint", "Yes", active_item()));
+        lines.push(metadata_line_styled(
+            "Active Sprint",
+            "Yes",
+            active_item(),
+            text_styles,
+        ));
     }
     lines
 }
 
-fn sprint_prefix_lines(sprint: &Sprint) -> Vec<Line<'static>> {
+fn sprint_prefix_lines(
+    sprint: &Sprint,
+    text_styles: crate::theme::TextStyles,
+) -> Vec<Line<'static>> {
     let mut lines = vec![];
     if let Some(prefix) = &sprint.prefix {
         lines.push(metadata_line_styled(
             "Sprint Prefix",
             prefix.clone(),
             active_item(),
+            text_styles,
         ));
     }
     if let Some(prefix) = &sprint.card_prefix {
@@ -142,6 +165,7 @@ fn sprint_prefix_lines(sprint: &Sprint) -> Vec<Line<'static>> {
             "Card Prefix Override",
             prefix.clone(),
             active_item(),
+            text_styles,
         ));
     }
     if sprint.prefix.is_some() || sprint.card_prefix.is_some() {
@@ -150,17 +174,22 @@ fn sprint_prefix_lines(sprint: &Sprint) -> Vec<Line<'static>> {
     lines
 }
 
-fn sprint_timestamp_lines(sprint: &Sprint) -> Vec<Line<'static>> {
+fn sprint_timestamp_lines(
+    sprint: &Sprint,
+    text_styles: crate::theme::TextStyles,
+) -> Vec<Line<'static>> {
     vec![
         metadata_line_styled(
             "Created",
             sprint.created_at.format("%Y-%m-%d %H:%M UTC").to_string(),
-            label_text(),
+            text_styles.secondary,
+            text_styles,
         ),
         metadata_line_styled(
             "Updated",
             sprint.updated_at.format("%Y-%m-%d %H:%M UTC").to_string(),
-            label_text(),
+            text_styles.secondary,
+            text_styles,
         ),
     ]
 }
@@ -231,9 +260,13 @@ pub(super) fn render_sprint_task_panel_with_selection(
     let mut lines = vec![];
     let selected_idx = task_list.get_selected_index();
     let highlight_bg = app.highlight_bg();
+    let text_styles = app.text_styles();
 
     if task_list.is_empty() {
-        lines.push(Line::from(Span::styled("  (no tasks)", label_text())));
+        lines.push(Line::from(Span::styled(
+            "  (no tasks)",
+            app.text_styles().secondary,
+        )));
     } else {
         let viewport_height = area.height.saturating_sub(2) as usize;
         let render_info = task_list.get_render_info(viewport_height);
@@ -265,6 +298,7 @@ pub(super) fn render_sprint_task_panel_with_selection(
                         is_selected,
                         is_focused,
                         highlight_bg,
+                        text_styles,
                         is_multi_selected: false,
                         show_sprint_name: false,
                         animation_type,
@@ -292,7 +326,7 @@ pub(super) fn render_sprint_task_panel_with_selection(
     )));
 
     let border_style = if is_focused {
-        focused_border()
+        app.accent_styles().focused
     } else {
         Style::default().fg(Color::DarkGray)
     };

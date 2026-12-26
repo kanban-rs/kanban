@@ -14,16 +14,19 @@ use uuid::Uuid;
 const RELATIONSHIP_BOX_HEIGHT: u16 = 7;
 const RELATIONSHIP_VIEWPORT_BORDER_HEIGHT: usize = 2;
 
-fn graph_load_marker(state: &LoadState<DependencyGraph>) -> Option<Line<'static>> {
+fn graph_load_marker(
+    state: &LoadState<DependencyGraph>,
+    text_styles: crate::theme::TextStyles,
+) -> Option<Line<'static>> {
     match state {
         LoadState::Loaded(_) => None,
         LoadState::NotLoaded => Some(Line::from(Span::styled(
             "  Relationships not loaded yet",
-            label_text(),
+            text_styles.secondary,
         ))),
         LoadState::Missing => Some(Line::from(Span::styled(
             "  Relationships not found",
-            label_text(),
+            text_styles.secondary,
         ))),
         LoadState::Failed(e) => Some(Line::from(Span::styled(
             format!("  Relationships failed to load: {e}"),
@@ -42,7 +45,7 @@ pub(super) fn render_relationship_boxes(
     graph_marker: Option<Line<'static>>,
 ) {
     if let Some(marker) = graph_marker {
-        let config = FieldSectionConfig::new("Relationships");
+        let config = FieldSectionConfig::new("Relationships").with_accent(app.accent_styles());
         let widget = Paragraph::new(vec![marker]).block(config.block());
         frame.render_widget(widget, area);
         return;
@@ -61,7 +64,8 @@ pub(super) fn render_relationship_boxes(
     // Render Parents section
     let parents_config = FieldSectionConfig::new("Parents")
         .with_focus_indicator("Parents [4]")
-        .focused(app.focus.card_focus == CardFocus::Parents);
+        .focused(app.focus.card_focus == CardFocus::Parents)
+        .with_accent(app.accent_styles());
     let related_ids = [parents, children].concat();
     let related_cards = resolve_relationship_cards(&app.model, &related_ids);
     let parents_lines = render_relationship_section(
@@ -72,6 +76,7 @@ pub(super) fn render_relationship_boxes(
         &app.relationship.parents_list,
         viewport_height,
         highlight_bg,
+        app.text_styles(),
     );
     let parents_widget = Paragraph::new(parents_lines).block(parents_config.block());
     frame.render_widget(parents_widget, relationship_chunks[0]);
@@ -81,7 +86,8 @@ pub(super) fn render_relationship_boxes(
     let children_title_focused = format!("Children ({}) [5]", child_count);
     let children_config = FieldSectionConfig::new(&children_title)
         .with_focus_indicator(&children_title_focused)
-        .focused(app.focus.card_focus == CardFocus::Children);
+        .focused(app.focus.card_focus == CardFocus::Children)
+        .with_accent(app.accent_styles());
     let children_lines = render_relationship_section(
         children,
         &related_cards,
@@ -90,6 +96,7 @@ pub(super) fn render_relationship_boxes(
         &app.relationship.children_list,
         viewport_height,
         highlight_bg,
+        app.text_styles(),
     );
     let children_widget = Paragraph::new(children_lines).block(children_config.block());
     frame.render_widget(children_widget, relationship_chunks[1]);
@@ -104,7 +111,7 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                 let card_id = card.id;
 
                 let graph_state = app.model.graph_state();
-                let graph_marker = graph_load_marker(graph_state);
+                let graph_marker = graph_load_marker(graph_state, app.text_styles());
                 let (parents, children) = match graph_state.loaded() {
                     Some(graph) => (graph.parents(card_id), graph.children(card_id)),
                     None => (Vec::new(), Vec::new()),
@@ -126,7 +133,8 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                 // Render title section
                 let title_config = FieldSectionConfig::new("Task Title")
                     .with_focus_indicator("Task Title [1]")
-                    .focused(app.focus.card_focus == CardFocus::Title);
+                    .focused(app.focus.card_focus == CardFocus::Title)
+                    .with_accent(app.accent_styles());
                 let title = Paragraph::new(build_title_lines(card))
                     .style(bold_highlight())
                     .block(title_config.block());
@@ -142,8 +150,9 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                     render_metadata_section(app, card, board, meta_chunks[0], frame);
 
                     // Render sprint logs
-                    let sprint_logs_config = FieldSectionConfig::new("Sprint History");
-                    let sprint_log_lines = build_sprint_logs_lines(card);
+                    let sprint_logs_config =
+                        FieldSectionConfig::new("Sprint History").with_accent(app.accent_styles());
+                    let sprint_log_lines = build_sprint_logs_lines(card, app.text_styles());
                     let sprint_logs =
                         Paragraph::new(sprint_log_lines).block(sprint_logs_config.block());
                     frame.render_widget(sprint_logs, meta_chunks[1]);
@@ -151,8 +160,9 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                     // Render description
                     let desc_config = FieldSectionConfig::new("Description")
                         .with_focus_indicator("Description [3]")
-                        .focused(app.focus.card_focus == CardFocus::Description);
-                    let desc_lines = build_description_lines(card);
+                        .focused(app.focus.card_focus == CardFocus::Description)
+                        .with_accent(app.accent_styles());
+                    let desc_lines = build_description_lines(card, app.text_styles());
                     let desc = Paragraph::new(desc_lines).block(desc_config.block());
                     frame.render_widget(desc, chunks[2]);
 
@@ -173,8 +183,9 @@ pub(super) fn render_card_detail_view(app: &App, frame: &mut Frame, area: Rect) 
                     // Render description section
                     let desc_config = FieldSectionConfig::new("Description")
                         .with_focus_indicator("Description [3]")
-                        .focused(app.focus.card_focus == CardFocus::Description);
-                    let desc_lines = build_description_lines(card);
+                        .focused(app.focus.card_focus == CardFocus::Description)
+                        .with_accent(app.accent_styles());
+                    let desc_lines = build_description_lines(card, app.text_styles());
                     let desc = Paragraph::new(desc_lines).block(desc_config.block());
                     frame.render_widget(desc, chunks[2]);
 
@@ -203,10 +214,13 @@ fn render_metadata_section(
 ) {
     let meta_config = FieldSectionConfig::new("Metadata")
         .with_focus_indicator("Metadata [2]")
-        .focused(app.focus.card_focus == CardFocus::Metadata);
+        .focused(app.focus.card_focus == CardFocus::Metadata)
+        .with_accent(app.accent_styles());
     let meta_lines = match app.model.board_sprints_state(board.id) {
         LoadState::Loaded(sprints) => build_metadata_lines(card, board, sprints, &app.app_config),
-        other => load_state_body("Sprints", &other).into_iter().collect(),
+        other => load_state_body("Sprints", &other, app.text_styles())
+            .into_iter()
+            .collect(),
     };
     let meta = Paragraph::new(meta_lines).block(meta_config.block());
     frame.render_widget(meta, area);

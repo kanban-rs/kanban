@@ -6,16 +6,8 @@ pub fn ended_marker() -> Style {
     Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
 }
 
-pub fn focused_border() -> Style {
-    Style::default().fg(FOCUSED_BORDER)
-}
-
 pub fn insert_border() -> Style {
     Style::default().fg(INSERT_BORDER)
-}
-
-pub fn unfocused_border() -> Style {
-    Style::default().fg(UNFOCUSED_BORDER)
 }
 
 pub fn deleted_view_focused_border() -> Style {
@@ -28,16 +20,8 @@ pub fn active_item() -> Style {
         .add_modifier(Modifier::BOLD)
 }
 
-pub fn normal_text() -> Style {
-    Style::default().fg(NORMAL_TEXT)
-}
-
 pub fn error_text() -> Style {
     Style::default().fg(ERROR_COLOR)
-}
-
-pub fn label_text() -> Style {
-    Style::default().fg(LABEL_TEXT)
 }
 
 pub fn highlight_text() -> Style {

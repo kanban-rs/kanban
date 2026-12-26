@@ -13,13 +13,14 @@ pub fn render_selection_popup_with_list_items(
     items: Vec<ListItem>,
     width: u16,
     height: u16,
+    accent: crate::theme::AccentStyles,
 ) {
     let area = centered_rect(width, height, frame.area());
     let list = List::new(items).block(
         ratatui::widgets::Block::default()
             .title(title)
             .borders(ratatui::widgets::Borders::ALL)
-            .border_style(focused_border()),
+            .border_style(accent.focused),
     );
 
     frame.render_widget(ratatui::widgets::Clear, area);
@@ -38,12 +39,14 @@ pub fn render_selection_popup_with_lines<'a, I, F>(
     width: u16,
     height: u16,
     highlight_bg: Color,
+    text_styles: crate::theme::TextStyles,
+    accent: crate::theme::AccentStyles,
 ) where
     I: IntoIterator,
     I::Item: 'a,
     F: Fn(usize, &I::Item, bool, bool) -> (String, Option<String>),
 {
-    let inner = render_popup_with_block(frame, title, width, height);
+    let inner = render_popup_with_block(frame, title, width, height, accent);
 
     let chunks = if label.is_some() {
         Layout::default()
@@ -76,7 +79,7 @@ pub fn render_selection_popup_with_lines<'a, I, F>(
         let is_active = active_idx == Some(idx);
         let (text, suffix) = format_fn(idx, &item, is_selected, is_active);
 
-        let config = ListItemConfig::new(highlight_bg)
+        let config = ListItemConfig::new(highlight_bg, text_styles)
             .selected(is_selected)
             .focused(true)
             .active(is_active);
