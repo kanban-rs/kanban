@@ -49,7 +49,7 @@ async fn test_startup_with_invalid_accent_colors_logs_one_warning_per_key_and_fa
     let config = kanban_core::AppConfig {
         configuration_location: Some(config_in(&dir)),
         focused_accent_color: Some("cyan".to_string()),
-        unfocused_accent_color: Some("#2E3".to_string()),
+        accent_color: Some("#2E3".to_string()),
         ..Default::default()
     };
 
@@ -62,9 +62,9 @@ async fn test_startup_with_invalid_accent_colors_logs_one_warning_per_key_and_fa
         log.lock().unwrap().entries
     );
     assert_eq!(
-        warnings_containing(&log, "Ignoring unfocused_accent_color"),
+        warnings_containing(&log, "Ignoring accent_color"),
         1,
-        "expected one warning for unfocused_accent_color, log: {:?}",
+        "expected one warning for accent_color, log: {:?}",
         log.lock().unwrap().entries
     );
     {
@@ -97,14 +97,14 @@ async fn test_startup_with_valid_accent_colors_logs_nothing() {
     let config = kanban_core::AppConfig {
         configuration_location: Some(config_in(&dir)),
         focused_accent_color: Some("#FF0000".to_string()),
-        unfocused_accent_color: Some("#00FF00".to_string()),
+        accent_color: Some("#00FF00".to_string()),
         ..Default::default()
     };
 
     let (app, log) = startup(config).await;
 
     assert_eq!(warnings_containing(&log, "focused_accent_color"), 0);
-    assert_eq!(warnings_containing(&log, "unfocused_accent_color"), 0);
+    assert_eq!(warnings_containing(&log, "accent_color"), 0);
     assert_eq!(
         app.accent_styles().focused,
         Style::default().fg(Color::Rgb(0xFF, 0x00, 0x00))
@@ -117,7 +117,7 @@ async fn test_startup_with_empty_accent_values_logs_nothing() {
     let config = kanban_core::AppConfig {
         configuration_location: Some(config_in(&dir)),
         focused_accent_color: Some(String::new()),
-        unfocused_accent_color: Some(String::new()),
+        accent_color: Some(String::new()),
         ..Default::default()
     };
 

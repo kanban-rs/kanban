@@ -61,7 +61,7 @@ pub struct AppConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub focused_accent_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unfocused_accent_color: Option<String>,
+    pub accent_color: Option<String>,
 }
 
 impl AppConfig {
@@ -119,10 +119,7 @@ impl AppConfig {
             ("primary_text_color", self.primary_text_color.as_deref()),
             ("secondary_text_color", self.secondary_text_color.as_deref()),
             ("focused_accent_color", self.focused_accent_color.as_deref()),
-            (
-                "unfocused_accent_color",
-                self.unfocused_accent_color.as_deref(),
-            ),
+            ("accent_color", self.accent_color.as_deref()),
         ];
         color_keys
             .into_iter()
@@ -139,7 +136,7 @@ impl AppConfig {
     }
 
     /// Resets every color key — background highlight, primary and secondary
-    /// text colors, focused and unfocused accent colors — to `None`, which the
+    /// text colors, focused and general accent colors — to `None`, which the
     /// TUI resolves to the built-in default. This is the single source of
     /// truth for the color-key set (the same set [`invalid_color_values`
     /// reports]); the service-layer `reset_all_colors` and the TUI reset
@@ -149,7 +146,7 @@ impl AppConfig {
         self.primary_text_color = None;
         self.secondary_text_color = None;
         self.focused_accent_color = None;
-        self.unfocused_accent_color = None;
+        self.accent_color = None;
     }
 
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
@@ -178,8 +175,8 @@ impl AppConfig {
 
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
     /// string never fails deserialization of the rest of the file.
-    pub fn unfocused_accent_color(&self) -> Option<crate::HexColor> {
-        self.unfocused_accent_color
+    pub fn accent_color(&self) -> Option<crate::HexColor> {
+        self.accent_color
             .as_deref()
             .and_then(|raw| raw.parse().ok())
     }
@@ -724,7 +721,7 @@ mod tests {
             primary_text_color: Some("#D8DEE9".into()),
             secondary_text_color: Some("#A0A0A0".into()),
             focused_accent_color: Some("#FF0000".into()),
-            unfocused_accent_color: Some("#00FF00".into()),
+            accent_color: Some("#00FF00".into()),
             ..Default::default()
         };
 
@@ -734,7 +731,7 @@ mod tests {
         assert_eq!(config.primary_text_color, None);
         assert_eq!(config.secondary_text_color, None);
         assert_eq!(config.focused_accent_color, None);
-        assert_eq!(config.unfocused_accent_color, None);
+        assert_eq!(config.accent_color, None);
         assert!(
             config.invalid_color_values().is_empty(),
             "a cleared config reports no invalid color values"
@@ -834,19 +831,19 @@ mod tests {
     }
 
     #[test]
-    fn test_unfocused_accent_color_is_none_when_unset() {
+    fn test_accent_color_is_none_when_unset() {
         let config = AppConfig::default();
-        assert_eq!(config.unfocused_accent_color(), None);
+        assert_eq!(config.accent_color(), None);
     }
 
     #[test]
-    fn test_unfocused_accent_color_parses_a_valid_value_case_insensitively() {
+    fn test_accent_color_parses_a_valid_value_case_insensitively() {
         let lower = AppConfig {
-            unfocused_accent_color: Some("#abcdef".into()),
+            accent_color: Some("#abcdef".into()),
             ..Default::default()
         };
         let upper = AppConfig {
-            unfocused_accent_color: Some("#ABCDEF".into()),
+            accent_color: Some("#ABCDEF".into()),
             ..Default::default()
         };
         let expected = Some(crate::HexColor {
@@ -854,21 +851,21 @@ mod tests {
             g: 0xCD,
             b: 0xEF,
         });
-        assert_eq!(lower.unfocused_accent_color(), expected);
-        assert_eq!(upper.unfocused_accent_color(), expected);
+        assert_eq!(lower.accent_color(), expected);
+        assert_eq!(upper.accent_color(), expected);
     }
 
     #[test]
-    fn test_unfocused_accent_color_is_none_for_an_invalid_value() {
+    fn test_accent_color_is_none_for_an_invalid_value() {
         for raw in ["white", "#GGGGGG"] {
             let config = AppConfig {
-                unfocused_accent_color: Some(raw.into()),
+                accent_color: Some(raw.into()),
                 ..Default::default()
             };
             assert_eq!(
-                config.unfocused_accent_color(),
+                config.accent_color(),
                 None,
-                "expected None for unfocused_accent_color {raw:?}"
+                "expected None for accent_color {raw:?}"
             );
         }
     }
@@ -878,40 +875,40 @@ mod tests {
         let config = AppConfig::default();
         let serialized = serde_json::to_string(&config).unwrap();
         assert!(!serialized.contains("focused_accent_color"));
-        assert!(!serialized.contains("unfocused_accent_color"));
+        assert!(!serialized.contains("accent_color"));
     }
 
     #[test]
     fn test_appconfig_accent_color_keys_round_trip_through_json() {
         let config = AppConfig {
             focused_accent_color: Some("#00FF00".into()),
-            unfocused_accent_color: Some("#ABCDEF".into()),
+            accent_color: Some("#ABCDEF".into()),
             ..Default::default()
         };
         let serialized = serde_json::to_string(&config).unwrap();
         let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
         assert_eq!(deserialized.focused_accent_color, Some("#00FF00".into()));
-        assert_eq!(deserialized.unfocused_accent_color, Some("#ABCDEF".into()));
+        assert_eq!(deserialized.accent_color, Some("#ABCDEF".into()));
     }
 
     #[test]
     fn test_appconfig_deserializes_invalid_accent_colors_without_losing_other_keys() {
         let deserialized: AppConfig = serde_json::from_str(
-            r##"{"focused_accent_color":"cyan","unfocused_accent_color":"#GGGGGG","default_card_prefix":"feat"}"##,
+            r##"{"focused_accent_color":"cyan","accent_color":"#GGGGGG","default_card_prefix":"feat"}"##,
         )
         .unwrap();
         assert_eq!(deserialized.default_card_prefix, Some("feat".into()));
         assert_eq!(deserialized.focused_accent_color, Some("cyan".into()));
-        assert_eq!(deserialized.unfocused_accent_color, Some("#GGGGGG".into()));
+        assert_eq!(deserialized.accent_color, Some("#GGGGGG".into()));
         assert_eq!(deserialized.focused_accent_color(), None);
-        assert_eq!(deserialized.unfocused_accent_color(), None);
+        assert_eq!(deserialized.accent_color(), None);
     }
 
     #[test]
     fn test_invalid_color_values_includes_accent_keys() {
         let config = AppConfig {
             focused_accent_color: Some("cyan".into()),
-            unfocused_accent_color: Some("#GGGGGG".into()),
+            accent_color: Some("#GGGGGG".into()),
             ..Default::default()
         };
         let invalid = config.invalid_color_values();
@@ -919,9 +916,7 @@ mod tests {
         assert!(invalid
             .iter()
             .any(|(key, _)| *key == "focused_accent_color"));
-        assert!(invalid
-            .iter()
-            .any(|(key, _)| *key == "unfocused_accent_color"));
+        assert!(invalid.iter().any(|(key, _)| *key == "accent_color"));
     }
 
     #[test]

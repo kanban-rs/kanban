@@ -91,7 +91,7 @@ fn test_configured_focused_accent_reaches_the_focused_panel_border_and_title() {
 #[test]
 fn test_configured_unfocused_accent_reaches_the_unfocused_panel_border_and_title() {
     let mut app = seed_app();
-    app.app_config.unfocused_accent_color = Some("#00FF00".to_string());
+    app.app_config.accent_color = Some("#00FF00".to_string());
     let buffer = render_buffer(&mut app);
     let expected = Color::Rgb(0x00, 0xFF, 0x00);
 
@@ -126,13 +126,13 @@ fn test_unset_accent_colors_render_the_built_in_defaults() {
 fn test_invalid_accent_colors_fall_back_to_the_built_in_defaults() {
     let mut app = seed_app();
     app.app_config.focused_accent_color = Some("cyan".to_string());
-    app.app_config.unfocused_accent_color = Some("#2E3".to_string());
+    app.app_config.accent_color = Some("#2E3".to_string());
     let buffer = render_buffer(&mut app);
 
     assert_eq!(
         fg_at(&buffer, 0, 0),
         Color::White,
-        "invalid unfocused_accent_color must fall back to the built-in default"
+        "invalid accent_color must fall back to the built-in default"
     );
     let tasks_corner = find_symbol_xs(&buffer, 0, "┌");
     assert_eq!(
@@ -149,7 +149,7 @@ fn test_accent_styles_resolution_is_a_pure_function_of_the_app_config() {
 
     let config = kanban_core::AppConfig {
         focused_accent_color: Some("#FF0000".to_string()),
-        unfocused_accent_color: Some("#00FF00".to_string()),
+        accent_color: Some("#00FF00".to_string()),
         ..Default::default()
     };
     let configured = kanban_tui::theme::accent_styles(&config);

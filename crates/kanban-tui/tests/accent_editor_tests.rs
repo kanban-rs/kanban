@@ -34,7 +34,7 @@ fn test_editor_buffer_lists_the_accent_colors_as_the_default_hexes_when_unset() 
         "buffer:\n{sent}"
     );
     assert!(
-        sent.contains("\"unfocused_accent_color\": \"#FFFFFF\""),
+        sent.contains("\"accent_color\": \"#FFFFFF\""),
         "buffer:\n{sent}"
     );
 }
@@ -55,8 +55,8 @@ fn test_editor_edit_sets_accent_colors_saves_them_uppercase_and_applies_them() {
         &format,
         &sent,
         Ok(Some(sent.replacen(
-            "\"unfocused_accent_color\": \"#FFFFFF\"",
-            "\"unfocused_accent_color\": \"#00ff00\"",
+            "\"accent_color\": \"#FFFFFF\"",
+            "\"accent_color\": \"#00ff00\"",
             1,
         ))),
     );
@@ -75,17 +75,14 @@ fn test_editor_edit_sets_accent_colors_saves_them_uppercase_and_applies_them() {
         "saved:\n{saved}"
     );
     assert!(
-        saved.contains("unfocused_accent_color = \"#00FF00\""),
+        saved.contains("accent_color = \"#00FF00\""),
         "saved:\n{saved}"
     );
     assert_eq!(
         app.app_config.focused_accent_color.as_deref(),
         Some("#FF0000")
     );
-    assert_eq!(
-        app.app_config.unfocused_accent_color.as_deref(),
-        Some("#00FF00")
-    );
+    assert_eq!(app.app_config.accent_color.as_deref(), Some("#00FF00"));
     assert_eq!(
         app.accent_styles().focused,
         Style::default().fg(Color::Rgb(0xFF, 0x00, 0x00))

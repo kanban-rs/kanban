@@ -65,7 +65,7 @@ Shows the configurable text and accent color feature end to end. Every beat edit
 
 1. **Launch + open Settings** — start kanban with an isolated config file (`KANBAN_CONFIG=demo-colors.toml`) and open Settings (`S`) from the boards panel. Settings stays open for every beat.
 2. **Text colors** — press `e` to open the config JSON in `$EDITOR`, search the key (`/primary_text_color`), substitute its hex (`:s/"#.*"/"#ff5555"/`), and save (`:wq`). Repeated for `secondary_text_color`.
-3. **Accent colors** — the same editor flow for `focused_accent_color` and `unfocused_accent_color`; these render on the focused/unfocused box borders and titles.
+3. **Accent colors** — the same editor flow for `focused_accent_color` and `accent_color`; these render on the focused/unfocused box borders and titles.
 4. **Reset** — press `r` in Settings to clear every color back to the built-in defaults ("All colors reset to defaults" banner), then quit and remove the isolated config file so the recording is reproducible.
 
 Gotcha: `S` opens Settings only from the boards panel. The tape deliberately does **not** enter a board first — entering one moves focus to the cards panel, where `S` no longer opens Settings.
