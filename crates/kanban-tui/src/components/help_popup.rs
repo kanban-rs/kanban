@@ -91,7 +91,7 @@ pub fn render_help_popup(app: &App, frame: &mut Frame) {
         .filter_map(|&i| {
             let binding = context.bindings.get(i)?;
             let is_selected = selected_idx == Some(i);
-            let config = ListItemConfig::new(highlight_bg)
+            let config = ListItemConfig::new(highlight_bg, app.text_styles())
                 .selected(is_selected)
                 .focused(true);
             let prefix = config.item_prefix();

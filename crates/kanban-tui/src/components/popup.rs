@@ -1,4 +1,4 @@
-use crate::theme::{focused_border, popup_bg};
+use crate::theme::{focused_border, popup_bg, TextStyles};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     widgets::{Block, Borders, Clear, Paragraph},
@@ -58,6 +58,7 @@ pub fn render_input_popup(
     label: &str,
     input_text: &str,
     cursor_pos: usize,
+    text_styles: TextStyles,
 ) {
     let area = centered_rect(60, 30, frame.area());
 
@@ -84,9 +85,19 @@ pub fn render_input_popup(
     let label_widget = Paragraph::new(label).style(crate::theme::highlight_text());
     frame.render_widget(label_widget, chunks[0]);
 
-    let input = Paragraph::new(input_text)
-        .style(crate::theme::normal_text())
-        .block(Block::default().borders(Borders::ALL));
+    // Style the text via the span, not the Paragraph's widget style: a
+    // widget style would leak onto the border cells (ratatui patches the
+    // whole area before rendering the block), and the border keeps the
+    // built-in style so configured text colors never reach chrome.
+    let input = Paragraph::new(ratatui::text::Line::from(ratatui::text::Span::styled(
+        input_text,
+        text_styles.normal,
+    )))
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(crate::theme::default_text_styles().normal),
+    );
     frame.render_widget(input, chunks[1]);
 
     let cursor_x = chunks[1].x + cursor_pos as u16 + 1;

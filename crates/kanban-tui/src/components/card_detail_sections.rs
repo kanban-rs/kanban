@@ -17,33 +17,41 @@ pub fn build_metadata_lines(
     sprints: &[Sprint],
     app_config: &AppConfig,
 ) -> Vec<Line<'static>> {
+    let text_styles = crate::theme::text_styles(app_config);
     vec![
-        metadata_line_multi(vec![
-            ("Priority", format!("{:?}", card.priority), normal_text()),
-            ("Status", format!("{:?}", card.status), normal_text()),
-            (
-                "Points",
-                card.points
-                    .map(|p| p.to_string())
-                    .unwrap_or_else(|| "-".to_string()),
-                normal_text(),
-            ),
-        ]),
+        metadata_line_multi(
+            vec![
+                (
+                    "Priority",
+                    format!("{:?}", card.priority),
+                    text_styles.normal,
+                ),
+                ("Status", format!("{:?}", card.status), text_styles.normal),
+                (
+                    "Points",
+                    card.points
+                        .map(|p| p.to_string())
+                        .unwrap_or_else(|| "-".to_string()),
+                    text_styles.normal,
+                ),
+            ],
+            text_styles,
+        ),
         if let Some(due_date) = card.due_date {
             Line::from(Span::styled(
                 format!("Due: {}", due_date.format("%Y-%m-%d %H:%M")),
                 Style::default().fg(Color::Red),
             ))
         } else {
-            Line::from(Span::styled("No due date", label_text()))
+            Line::from(Span::styled("No due date", text_styles.secondary))
         },
         {
             let (value, style) = if card.labels.is_empty() {
-                ("none".to_string(), label_text())
+                ("none".to_string(), text_styles.secondary)
             } else {
-                (card.labels.join(", "), normal_text())
+                (card.labels.join(", "), text_styles.normal)
             };
-            metadata_line_multi(vec![("Labels", value, style)])
+            metadata_line_multi(vec![("Labels", value, style)], text_styles)
         },
         Line::from(Span::styled(
             format!(
@@ -59,19 +67,25 @@ pub fn build_metadata_lines(
     ]
 }
 
-pub fn build_description_lines(card: &Card) -> Vec<Line<'static>> {
+pub fn build_description_lines(card: &Card, text_styles: TextStyles) -> Vec<Line<'static>> {
     if let Some(desc_text) = &card.description {
         if desc_text.trim().is_empty() {
-            vec![Line::from(Span::styled("No description", label_text()))]
+            vec![Line::from(Span::styled(
+                "No description",
+                text_styles.secondary,
+            ))]
         } else {
             crate::markdown_renderer::render_markdown(desc_text)
         }
     } else {
-        vec![Line::from(Span::styled("No description", label_text()))]
+        vec![Line::from(Span::styled(
+            "No description",
+            text_styles.secondary,
+        ))]
     }
 }
 
-pub fn build_sprint_logs_lines(card: &Card) -> Vec<Line<'static>> {
+pub fn build_sprint_logs_lines(card: &Card, text_styles: TextStyles) -> Vec<Line<'static>> {
     let mut sprint_log_lines = vec![];
 
     let max_visible = 3;
@@ -94,12 +108,12 @@ pub fn build_sprint_logs_lines(card: &Card) -> Vec<Line<'static>> {
         };
 
         sprint_log_lines.push(Line::from(vec![
-            Span::styled(format!("{}. ", absolute_idx + 1), label_text()),
+            Span::styled(format!("{}. ", absolute_idx + 1), text_styles.secondary),
             Span::styled(
                 format!("{} ", sprint_name_str),
                 Style::default().fg(Color::Cyan),
             ),
-            Span::styled(status_str, label_text()),
+            Span::styled(status_str, text_styles.secondary),
         ]));
     }
 
@@ -108,7 +122,7 @@ pub fn build_sprint_logs_lines(card: &Card) -> Vec<Line<'static>> {
             0,
             Line::from(Span::styled(
                 format!("... ({} earlier entries)", start_idx),
-                label_text(),
+                text_styles.secondary,
             )),
         );
     }

@@ -38,6 +38,7 @@ pub fn render_selection_popup_with_lines<'a, I, F>(
     width: u16,
     height: u16,
     highlight_bg: Color,
+    text_styles: crate::theme::TextStyles,
 ) where
     I: IntoIterator,
     I::Item: 'a,
@@ -76,7 +77,7 @@ pub fn render_selection_popup_with_lines<'a, I, F>(
         let is_active = active_idx == Some(idx);
         let (text, suffix) = format_fn(idx, &item, is_selected, is_active);
 
-        let config = ListItemConfig::new(highlight_bg)
+        let config = ListItemConfig::new(highlight_bg, text_styles)
             .selected(is_selected)
             .focused(true)
             .active(is_active);

@@ -18,6 +18,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
             "Task Title:",
             app.input.as_str(),
             app.input.cursor_byte_offset(),
+            app.text_styles(),
         );
         return;
     };
@@ -67,7 +68,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
     );
 
     let input = Paragraph::new(app.input.as_str())
-        .style(crate::theme::normal_text())
+        .style(app.text_styles().normal)
         .block(
             Block::default()
                 .borders(Borders::ALL)
@@ -99,7 +100,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
     // reads as the destination rather than just another field.
     frame.render_widget(
         Paragraph::new(app.dialog_input.create_card_column_input.as_str())
-            .style(crate::theme::normal_text().add_modifier(Modifier::BOLD)),
+            .style(app.text_styles().normal.add_modifier(Modifier::BOLD)),
         column_chunks[1],
     );
     if column_focused {
@@ -138,7 +139,9 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
                     app.highlight_bg(),
                 );
             }
-            other => render_unavailable_panel(frame, picker_inner, "Sprint", &other),
+            other => {
+                render_unavailable_panel(frame, picker_inner, "Sprint", &other, app.text_styles())
+            }
         }
     }
 }
@@ -150,6 +153,7 @@ pub(crate) fn render_set_card_points_popup(app: &App, frame: &mut Frame) {
         "Points (1-5 or empty):",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -236,6 +240,6 @@ pub(crate) fn render_assign_multiple_cards_popup(app: &App, frame: &mut Frame) {
                 app.highlight_bg(),
             );
         }
-        other => render_unavailable_panel(frame, chunks[1], "Sprint", &other),
+        other => render_unavailable_panel(frame, chunks[1], "Sprint", &other, app.text_styles()),
     }
 }

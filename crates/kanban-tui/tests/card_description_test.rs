@@ -167,13 +167,19 @@ fn test_markdown_rendering_of_description() {
     let mut card = Card::new(board.id, column_id, "Test", 0);
     card.description = Some("# Heading\n\nSome **bold** text".to_string());
 
-    let lines = build_description_lines(&card);
+    let lines = build_description_lines(
+        &card,
+        kanban_tui::theme::text_styles(&kanban_core::AppConfig::default()),
+    );
     println!("Description lines (non-empty): {:?}", lines);
     assert!(!lines.is_empty(), "Description should render some lines");
 
     // Test rendering of empty string
     card.description = Some("".to_string());
-    let lines = build_description_lines(&card);
+    let lines = build_description_lines(
+        &card,
+        kanban_tui::theme::text_styles(&kanban_core::AppConfig::default()),
+    );
     println!("Description lines (empty string): {:?}", lines);
     assert!(
         !lines.is_empty(),
@@ -187,7 +193,10 @@ fn test_markdown_rendering_of_description() {
 
     // Test rendering of None
     card.description = None;
-    let lines = build_description_lines(&card);
+    let lines = build_description_lines(
+        &card,
+        kanban_tui::theme::text_styles(&kanban_core::AppConfig::default()),
+    );
     println!("Description lines (None): {:?}", lines);
     assert!(
         !lines.is_empty(),
@@ -241,7 +250,10 @@ fn test_card_with_empty_string_description_displays_placeholder() {
     assert_eq!(cards[0].description, Some("".to_string()));
 
     // Verify rendering shows placeholder text instead of blank
-    let lines = build_description_lines(cards[0]);
+    let lines = build_description_lines(
+        cards[0],
+        kanban_tui::theme::text_styles(&kanban_core::AppConfig::default()),
+    );
     assert!(
         !lines.is_empty(),
         "Empty string description should show 'No description' placeholder"
