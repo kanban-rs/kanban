@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.1] - 2026-12-26 ([#1016](https://github.com/kanban-rs/kanban/pull/1016))
+
+### KAN-1854 Feat Tui Configurable Text Colors Via Config File Gh 1010 (2026-12-26)
+
+Style TUI text through the new `primary_text_color` and `secondary_text_color` config keys; invalid values warn at startup and fall back to defaults
+
+### KAN-1856 Feat Tui Configurable Accent Colors For Box Borders And Titles Via Config File (2026-12-26)
+
+Style panel borders and titles through the new `focused_accent_color` and `accent_color` config keys, with the same startup validation as the text colors
+
+### KAN-1857 Feat Reset All Colors Facility And Settings Action (2026-12-26)
+
+Add a reset-all-colors Settings action bound to `r` that clears background, text, and accent colors back to the built-in defaults in one step
+
+### KAN-1860 Drop Macos Cross Check (2026-12-26)
+
+Drop the macOS Cross-Check workflow and its `.github/ci/nixpkgs-kanban-0131` flake. It reproduced the nixpkgs kanban 0.13.1 aarch64-darwin build failure (NixOS/nixpkgs#594918, closed unmerged), which NixOS/nixpkgs#607238 fixed via `__darwinAllowLocalNetworking = true`; nixpkgs master now carries kanban 0.14.0 with the fix, so the repro target no longer exists.
+
+### KAN-1861 Demo Configurable Colors (2026-12-26)
+
+Add a VHS feature demo for the configurable text/accent colors (`demo/colors.tape` + `demo/colors.gif`) and document it in `demo/README.md`
+
+### KAN-1863 Rename Unfocused Accent Color To Accent Color (2026-12-26)
+
+Rename the `unfocused_accent_color` config key to `accent_color` and group all colour options together at the top of the settings editor
+
+
 ## [0.14.0] - 2026-12-15 ([#1006](https://github.com/kanban-rs/kanban/pull/1006))
 
 ### KAN-1738 Testserver Request Record (2026-12-15)
