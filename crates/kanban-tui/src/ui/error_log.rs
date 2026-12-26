@@ -1,10 +1,11 @@
 use crate::app::App;
 use crate::components::centered_rect;
 use crate::error_log::LogLevel;
+use crate::theme::ThemeToken;
 use kanban_persistence::PersistenceMetadata;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
@@ -130,13 +131,14 @@ fn version_is_newer_than_self(file_version: &str, self_version: &str) -> bool {
 }
 
 pub fn render_error_log_popup(app: &App, frame: &mut Frame) {
+    let theme = app.theme();
     let area = centered_rect(85, 75, frame.area());
     frame.render_widget(Clear, area);
 
     let block = Block::default()
         .title(" Diagnostics [F12] ")
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(Color::Cyan));
+        .border_style(theme.style(ThemeToken::FieldLabel));
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -162,8 +164,8 @@ pub fn render_error_log_popup(app: &App, frame: &mut Frame) {
         .into_iter()
         .map(|row| {
             let value_style = if row.warn {
-                Style::default()
-                    .fg(Color::Yellow)
+                theme
+                    .style(ThemeToken::HighlightText)
                     .add_modifier(Modifier::BOLD)
             } else {
                 Style::default()
@@ -174,8 +176,8 @@ pub fn render_error_log_popup(app: &App, frame: &mut Frame) {
             Line::from(vec![
                 Span::styled(
                     format!(" {:<10}", row.label),
-                    Style::default()
-                        .fg(Color::Cyan)
+                    theme
+                        .style(ThemeToken::FieldLabel)
                         .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(row.value, value_style),
@@ -189,11 +191,11 @@ pub fn render_error_log_popup(app: &App, frame: &mut Frame) {
     // entries below. The title carries the section header + entry count.
     let log_block = Block::default()
         .borders(Borders::TOP)
-        .border_style(Style::default().fg(Color::DarkGray))
+        .border_style(theme.style(ThemeToken::SecondaryText))
         .title(Span::styled(
             format!(" Log entries ({total}) "),
-            Style::default()
-                .fg(Color::Cyan)
+            theme
+                .style(ThemeToken::FieldLabel)
                 .add_modifier(Modifier::BOLD),
         ));
     let log_inner = log_block.inner(chunks[2]);
@@ -211,8 +213,8 @@ pub fn render_error_log_popup(app: &App, frame: &mut Frame) {
             .take(viewport_height)
             .map(|entry| {
                 let (label, color) = match entry.level {
-                    LogLevel::Error => ("[ERROR]", Color::Red),
-                    LogLevel::Warn => (" [WARN]", Color::Yellow),
+                    LogLevel::Error => ("[ERROR]", theme.color(ThemeToken::Error)),
+                    LogLevel::Warn => (" [WARN]", theme.color(ThemeToken::HighlightText)),
                 };
                 let ts = entry.timestamp.format("%H:%M:%S").to_string();
                 Line::from(vec![
@@ -235,13 +237,13 @@ pub fn render_error_log_popup(app: &App, frame: &mut Frame) {
     if items_above > 0 || items_below > 0 {
         footer_lines.push(Line::from(Span::styled(
             format!("↑ {items_above} above  ↓ {items_below} below"),
-            Style::default().fg(Color::DarkGray),
+            theme.style(ThemeToken::SecondaryText),
         )));
     }
     footer_lines.push(Line::from(Span::styled(
         "ESC/q: close | j/k: scroll | y: copy log",
-        Style::default()
-            .fg(Color::DarkGray)
+        theme
+            .style(ThemeToken::SecondaryText)
             .add_modifier(Modifier::ITALIC),
     )));
     frame.render_widget(Paragraph::new(footer_lines), chunks[3]);

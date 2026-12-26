@@ -15,9 +15,10 @@
 //! shows the pieces composed into an embedded (row) field;
 //! [`crate::components::popup::render_input_popup`] shows a standing field.
 
+use crate::theme::{Theme, ThemeToken};
 use ratatui::{
     layout::Rect,
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     Frame,
 };
@@ -26,8 +27,8 @@ use ratatui::{
 /// gray) so it stays readable on dark terminals while clearly reading as a
 /// hint rather than typed content.
 pub fn placeholder_style() -> Style {
-    Style::default()
-        .fg(Color::Rgb(160, 160, 160))
+    Theme::dark()
+        .style(ThemeToken::PlaceholderText)
         .add_modifier(Modifier::ITALIC)
 }
 

@@ -1,3 +1,4 @@
+use crate::theme::{Theme, ThemeToken};
 use ratatui::{
     layout::{Alignment, Rect},
     style::{Color, Modifier, Style},
@@ -14,9 +15,10 @@ pub enum BannerVariant {
 
 impl BannerVariant {
     fn color(self) -> Color {
+        let theme = Theme::dark();
         match self {
-            BannerVariant::Error => Color::Red,
-            BannerVariant::Success => Color::Green,
+            BannerVariant::Error => theme.color(ThemeToken::Error),
+            BannerVariant::Success => theme.color(ThemeToken::Success),
         }
     }
 }

@@ -1,7 +1,8 @@
 use crate::app::{App, AppMode, DialogMode};
+use crate::theme::{Theme, ThemeToken};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::Modifier,
     text::{Line, Span},
     widgets::Paragraph,
     Frame,
@@ -33,9 +34,9 @@ fn render_banner(app: &App, frame: &mut Frame, area: Rect) {
 fn render_save_error_bar(msg: &str, frame: &mut Frame, area: Rect) {
     let text = Line::from(vec![Span::styled(
         format!(" \u{26a0} Save error: {msg} "),
-        Style::default()
-            .fg(Color::White)
-            .bg(Color::Red)
+        Theme::dark()
+            .style(ThemeToken::SaveErrorBarFg)
+            .bg(Theme::dark().color(ThemeToken::SaveErrorBarBg))
             .add_modifier(Modifier::BOLD),
     )]);
     frame.render_widget(Paragraph::new(text), area);
