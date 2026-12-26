@@ -41,7 +41,7 @@ pub fn accent_styles(config: &AppConfig) -> AccentStyles {
             .map(super::to_color)
             .unwrap_or(FOCUSED_BORDER)),
         unfocused: Style::default().fg(config
-            .unfocused_accent_color()
+            .accent_color()
             .map(super::to_color)
             .unwrap_or(UNFOCUSED_BORDER)),
     }
@@ -97,7 +97,7 @@ mod tests {
     #[test]
     fn test_accent_styles_uses_the_configured_unfocused_color() {
         let config = AppConfig {
-            unfocused_accent_color: Some("#abcdef".to_string()),
+            accent_color: Some("#abcdef".to_string()),
             ..Default::default()
         };
         let styles = accent_styles(&config);
@@ -113,7 +113,7 @@ mod tests {
         for raw in ["cyan", "#2E3", "00FF00", ""] {
             let config = AppConfig {
                 focused_accent_color: Some(raw.to_string()),
-                unfocused_accent_color: Some(raw.to_string()),
+                accent_color: Some(raw.to_string()),
                 ..Default::default()
             };
             let styles = accent_styles(&config);
@@ -128,5 +128,16 @@ mod tests {
                 "expected unfocused fallback for {raw:?}"
             );
         }
+    }
+
+    #[test]
+    fn test_accent_color_config_key_sets_the_unfocused_accent() {
+        let config: AppConfig = serde_json::from_str(r##"{"accent_color": "#FF0000"}"##).unwrap();
+        let styles = accent_styles(&config);
+        assert_eq!(
+            styles.unfocused,
+            Style::default().fg(Color::Rgb(0xFF, 0x00, 0x00)),
+            "the `accent_color` config key should drive the unfocused accent"
+        );
     }
 }

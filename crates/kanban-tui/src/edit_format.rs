@@ -350,7 +350,7 @@ mod tests {
         let dto = AppConfigDto {
             background_highlight: Some("#2E3440".into()),
             focused_accent_color: None,
-            unfocused_accent_color: None,
+            accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("feat".into()),
@@ -377,7 +377,7 @@ mod tests {
         let dto = AppConfigDto {
             background_highlight: Some("#2E3440".into()),
             focused_accent_color: None,
-            unfocused_accent_color: None,
+            accent_color: None,
             primary_text_color: None,
             secondary_text_color: None,
             default_card_prefix: Some("feat".into()),

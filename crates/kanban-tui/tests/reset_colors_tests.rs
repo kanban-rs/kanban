@@ -29,7 +29,7 @@ fn test_reset_colors_clears_every_color_key_in_memory_persists_and_shows_success
          primary_text_color = \"#D8DEE9\"\n\
          secondary_text_color = \"#A0A0A0\"\n\
          focused_accent_color = \"#FF0000\"\n\
-         unfocused_accent_color = \"#00FF00\"\n\
+         accent_color = \"#00FF00\"\n\
          default_card_prefix = \"feat\"\n",
     );
 
@@ -40,7 +40,7 @@ fn test_reset_colors_clears_every_color_key_in_memory_persists_and_shows_success
     assert_eq!(app.app_config.primary_text_color, None);
     assert_eq!(app.app_config.secondary_text_color, None);
     assert_eq!(app.app_config.focused_accent_color, None);
-    assert_eq!(app.app_config.unfocused_accent_color, None);
+    assert_eq!(app.app_config.accent_color, None);
     assert_eq!(app.app_config.default_card_prefix.as_deref(), Some("feat"));
 
     // The reset is persisted to disk; the non-color key survives there too.
@@ -49,7 +49,7 @@ fn test_reset_colors_clears_every_color_key_in_memory_persists_and_shows_success
     assert_eq!(loaded.primary_text_color, None);
     assert_eq!(loaded.secondary_text_color, None);
     assert_eq!(loaded.focused_accent_color, None);
-    assert_eq!(loaded.unfocused_accent_color, None);
+    assert_eq!(loaded.accent_color, None);
     assert_eq!(loaded.default_card_prefix.as_deref(), Some("feat"));
 
     // The user gets a success banner.
@@ -68,13 +68,13 @@ fn test_reset_colors_via_keybinding_action_dispatch_resets_every_color() {
     let path = dir.path().join("config.toml");
     let mut app = app_with_colors(
         &path,
-        "primary_text_color = \"#D8DEE9\"\nunfocused_accent_color = \"#00FF00\"\n",
+        "primary_text_color = \"#D8DEE9\"\naccent_color = \"#00FF00\"\n",
     );
 
     app.execute_action(&KeybindingAction::ResetColors);
 
     assert_eq!(app.app_config.primary_text_color, None);
-    assert_eq!(app.app_config.unfocused_accent_color, None);
+    assert_eq!(app.app_config.accent_color, None);
 }
 
 #[test]
