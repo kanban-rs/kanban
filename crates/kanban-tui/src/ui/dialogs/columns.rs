@@ -46,7 +46,7 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
             Block::default()
                 .borders(Borders::ALL)
                 .border_style(if name_focused {
-                    crate::theme::focused_border()
+                    app.accent_styles().focused
                 } else {
                     unfocused_border
                 }),
@@ -81,7 +81,7 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
         if name_focused {
             unfocused_border
         } else {
-            crate::theme::focused_border()
+            app.accent_styles().focused
         },
     ));
     frame.render_widget(list, chunks[3]);
@@ -164,5 +164,12 @@ pub(crate) fn render_select_task_list_view_popup(app: &App, frame: &mut Frame) {
         })
         .collect();
 
-    render_selection_popup_with_list_items(frame, "Select Task List View", items, 50, 40);
+    render_selection_popup_with_list_items(
+        frame,
+        "Select Task List View",
+        items,
+        50,
+        40,
+        app.accent_styles(),
+    );
 }

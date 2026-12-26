@@ -66,7 +66,8 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
     let config_focused = app.focus.settings_focus == SettingsFocus::Configuration;
     let config_section = FieldSectionConfig::new(" Configuration ")
         .with_focus_indicator(" Configuration [1] ")
-        .focused(config_focused);
+        .focused(config_focused)
+        .with_accent(app.accent_styles());
     let config_block = config_section.block();
     let config_block_inner = config_block.inner(area);
     let is_config_selected =
@@ -248,7 +249,8 @@ fn render_settings_config_file(app: &App, frame: &mut Frame, area: Rect, config_
     let config_file_focused = app.focus.settings_focus == SettingsFocus::ConfigFile;
     let config_file_section = FieldSectionConfig::new(" Config File ")
         .with_focus_indicator(" Config File [2] ")
-        .focused(config_file_focused);
+        .focused(config_file_focused)
+        .with_accent(app.accent_styles());
     let config_file_block = config_file_section.block();
     let is_cf_selected =
         |i: usize| config_file_focused && app.selection.settings_config_file.is_selected(i);
@@ -296,7 +298,8 @@ fn render_settings_storage(app: &App, frame: &mut Frame, area: Rect) {
     let storage_focused = app.focus.settings_focus == SettingsFocus::Storage;
     let storage_section = FieldSectionConfig::new(" Storage ")
         .with_focus_indicator(" Storage [3] ")
-        .focused(storage_focused);
+        .focused(storage_focused)
+        .with_accent(app.accent_styles());
     let storage_block = storage_section.block();
     let is_storage_selected =
         |i: usize| storage_focused && app.selection.settings_storage.is_selected(i);

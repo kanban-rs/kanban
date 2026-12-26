@@ -18,7 +18,13 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
 
     match dialog.step {
         ExportStep::SelectBoards => {
-            let inner = render_popup_with_block(frame, "Select Boards to Export", 60, 60);
+            let inner = render_popup_with_block(
+                frame,
+                "Select Boards to Export",
+                60,
+                60,
+                app.accent_styles(),
+            );
 
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
@@ -64,7 +70,8 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
             frame.render_widget(hint, chunks[1]);
         }
         ExportStep::ExportOptions => {
-            let inner = render_popup_with_block(frame, "Export Options", 60, 30);
+            let inner =
+                render_popup_with_block(frame, "Export Options", 60, 30, app.accent_styles());
 
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
@@ -203,7 +210,7 @@ pub(crate) fn render_export_all_popup(app: &App, frame: &mut Frame) {
 }
 
 pub(crate) fn render_import_board_popup(app: &App, frame: &mut Frame) {
-    let inner = render_popup_with_block(frame, "Import Projects", 60, 50);
+    let inner = render_popup_with_block(frame, "Import Projects", 60, 50, app.accent_styles());
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)

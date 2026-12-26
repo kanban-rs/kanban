@@ -55,7 +55,7 @@ fn render_sprint_detail_metadata(
     let content = Paragraph::new(lines).block(
         Block::default()
             .borders(Borders::ALL)
-            .border_style(focused_border())
+            .border_style(app.accent_styles().focused)
             .title("Sprint Details"),
     );
     frame.render_widget(content, area);
@@ -326,7 +326,7 @@ pub(super) fn render_sprint_task_panel_with_selection(
     )));
 
     let border_style = if is_focused {
-        focused_border()
+        app.accent_styles().focused
     } else {
         Style::default().fg(Color::DarkGray)
     };

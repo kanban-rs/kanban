@@ -105,7 +105,8 @@ pub(super) fn render_projects_panel(app: &App, frame: &mut Frame, area: Rect) {
     let boards_focused = app.focus.active == Focus::Boards;
     let mut panel_config = PanelConfig::new(title.as_str())
         .with_focus_indicator(focus_title.as_str())
-        .focused(boards_focused);
+        .focused(boards_focused)
+        .with_accent(app.accent_styles());
     if archived_view && boards_focused {
         panel_config = panel_config.with_custom_border_style(deleted_view_focused_border());
     }

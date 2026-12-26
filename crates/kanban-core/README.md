@@ -33,6 +33,8 @@ Application configuration loaded from a TOML or JSON config file.
 | `background_highlight` | `Option<String>` | terminal blue (unset) | Selection background colour as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a warning. |
 | `primary_text_color` | `Option<String>` | terminal white (unset) | Primary text colour as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a fallback to the built-in default. |
 | `secondary_text_color` | `Option<String>` | terminal dark gray (unset) | De-emphasized text colour (labels, suffixes, hints) as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a fallback to the built-in default. |
+| `focused_accent_color` | `Option<String>` | terminal cyan (unset) | Focused box border + title colour as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a fallback to the built-in default. |
+| `unfocused_accent_color` | `Option<String>` | terminal white (unset) | Unfocused box border + title colour as #RRGGBB (either case; written back uppercase). An invalid value is ignored with a fallback to the built-in default. |
 
 **Effective-value getters** (return the value or its default):
 
@@ -46,6 +48,8 @@ config.effective_storage_location()      // → "boards.json"
 config.background_highlight_color()      // → Option<HexColor>
 config.primary_text_color()                      // → Option<HexColor>
 config.secondary_text_color()            // → Option<HexColor>
+config.focused_accent_color()            // → Option<HexColor>
+config.unfocused_accent_color()          // → Option<HexColor>
 ```
 
 **Validation**: `config.validate_values()` returns `CoreError::Validation` if any field is out of range.

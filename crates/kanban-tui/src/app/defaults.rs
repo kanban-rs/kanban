@@ -51,6 +51,13 @@ impl App {
         crate::theme::text_styles(&self.app_config)
     }
 
+    /// Resolved accent styles (box borders and their titles) for the current
+    /// frame, re-resolved from `app_config` on every call so a config change
+    /// takes effect without a restart.
+    pub fn accent_styles(&self) -> crate::theme::AccentStyles {
+        crate::theme::accent_styles(&self.app_config)
+    }
+
     #[doc(hidden)]
     pub fn test_default() -> Self {
         // Leaving configuration_location unset here would make
