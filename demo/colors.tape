@@ -12,10 +12,10 @@
 #         primary_text_color   -> #ff0000  (card/metadata text turns red)
 #         secondary_text_color -> #00ff00  (de-emphasized text turns green)
 #         focused_accent_color -> #ffff00  (focused section border/title turns yellow)
-#         unfocused_accent_color -> #ff00ff (unfocused borders/title turn magenta)
+#         accent_color         -> #ff00ff  (unfocused borders/title turn magenta)
 #   B6: Press r to reset every color back to the built-in defaults (the
-#       reset-all-colors settings action), quit, and remove the isolated
-#       config file so the recording is reproducible.
+#       reset-all-colors settings action), then quit. record.sh removes the
+#       isolated config file after recording so runs stay reproducible.
 #
 # How to run (from the fixtures directory):
 #   cd demo/fixtures && vhs ../colors.tape
@@ -79,10 +79,10 @@ Type ":wq"
 Enter
 Sleep 2200ms
 
-# Beat 5: unfocused_accent_color -> #ff00ff (magenta borders/titles)
+# Beat 5: accent_color -> #ff00ff (magenta borders/titles)
 Type "e"
 Sleep 900ms
-Type "/unfocused_accent_color"
+Type "/accent_color"
 Enter
 Sleep 300ms
 Type ':s/"#.*"/"#ff00ff"/'
@@ -92,13 +92,10 @@ Type ":wq"
 Enter
 Sleep 2200ms
 
-# Beat 6: reset all colors to defaults, quit, clean up the isolated config
+# Beat 6: reset all colors to defaults, quit
 Type "r"
 Sleep 1800ms
 Type "q"
 Sleep 600ms
 Type "q"
 Sleep 900ms
-Type 'rm demo-colors.toml'
-Enter
-Sleep 300ms

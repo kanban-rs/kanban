@@ -22,10 +22,11 @@ PROMPT_COMMAND='PS1="> "' vhs $DEMO/$DEMO_NAME.tape
 mv "$DEMO_NAME".gif "$DEMO/$DEMO_NAME.gif"
 
 # Reset demo.json fixture to clean state (the app mutates it during recording),
-# and drop the migration backup the store leaves behind when it upgrades the
-# fixture to the current format version on open.
+# drop the migration backup the store leaves behind when it upgrades the
+# fixture to the current format version on open, and remove any isolated
+# config files the tape created via KANBAN_CONFIG (e.g. demo-colors.toml).
 git checkout demo.json 2>/dev/null || true
-rm -f ./*.v*.backup 2>/dev/null || true
+rm -f ./*.v*.backup ./*.toml 2>/dev/null || true
 
 echo "Done: $DEMO/$DEMO_NAME.gif"
 echo "Reset demo.json to clean state"
