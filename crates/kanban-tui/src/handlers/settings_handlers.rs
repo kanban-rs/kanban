@@ -381,6 +381,24 @@ impl App {
         true
     }
 
+    /// Resets every configurable colour — background highlight, text colours,
+    /// accent colours — back to the built-in default. The in-memory config is
+    /// cleared first so the UI updates immediately, then the reset is persisted
+    /// through [`kanban_service::config::reset_all_colors`]. Bound to `r` in
+    /// Settings; the service function is TUI-free so a CLI command can reuse it.
+    pub fn reset_colors(&mut self) {
+        let mut config = self.app_config.clone();
+        config.clear_all_colors();
+        self.set_app_config(config);
+        match kanban_service::config::reset_all_colors(&self.app_config) {
+            Ok(()) => self.set_success("All colors reset to defaults"),
+            Err(e) => {
+                tracing::error!("Failed to reset colors: {}", e);
+                self.set_error(format!("Failed to reset colors: {}", e));
+            }
+        }
+    }
+
     pub fn handle_settings_key(
         &mut self,
         key: KeyCode,
@@ -408,6 +426,10 @@ impl App {
             | KeyCode::Right
             | KeyCode::Enter => self.handle_settings_key_nav(key),
             KeyCode::Char('e') => self.open_config_editor(terminal, event_handler),
+            KeyCode::Char('r') => {
+                self.reset_colors();
+                false
+            }
             KeyCode::Char('x') => {
                 self.open_export_boards_dialog();
                 false
