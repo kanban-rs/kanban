@@ -1,3 +1,4 @@
+use crate::theme::{Theme, ThemeToken};
 use kanban_domain::Board;
 use kanban_view::sprint_assign_list::SprintAssignEntry;
 use ratatui::{
@@ -18,11 +19,12 @@ pub fn render_entry_line(
     board: &Board,
     highlight_bg: Color,
 ) -> Line<'static> {
+    let theme = Theme::dark();
     match entry {
         SprintAssignEntry::Header(label) => Line::from(Span::styled(
             (*label).to_string(),
-            Style::default()
-                .fg(Color::Yellow)
+            theme
+                .style(ThemeToken::HighlightText)
                 .add_modifier(Modifier::BOLD),
         )),
         SprintAssignEntry::None => {
@@ -30,13 +32,13 @@ pub fn render_entry_line(
             let prefix = if is_checked { "[x] " } else { "[ ] " };
             let suffix = if is_current { " (current)" } else { "" };
             let style = if is_focused {
-                Style::default().fg(Color::White).bg(highlight_bg)
+                theme.style(ThemeToken::NormalText).bg(highlight_bg)
             } else if is_current {
-                Style::default()
-                    .fg(Color::Green)
+                theme
+                    .style(ThemeToken::ActiveItem)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::White)
+                theme.style(ThemeToken::NormalText)
             };
             Line::from(Span::styled(format!("{}(None){}", prefix, suffix), style))
         }
@@ -45,13 +47,13 @@ pub fn render_entry_line(
             let prefix = if is_checked { "[x] " } else { "[ ] " };
             let suffix = if is_current { " (current)" } else { "" };
             let style = if is_focused {
-                Style::default().fg(Color::White).bg(highlight_bg)
+                theme.style(ThemeToken::NormalText).bg(highlight_bg)
             } else if is_current {
-                Style::default()
-                    .fg(Color::Green)
+                theme
+                    .style(ThemeToken::ActiveItem)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::White)
+                theme.style(ThemeToken::NormalText)
             };
             Line::from(Span::styled(
                 format!("{}{}{}", prefix, s.formatted_name(board, None), suffix),
@@ -63,12 +65,12 @@ pub fn render_entry_line(
             let prefix = if is_checked { "[x] " } else { "[ ] " };
             let suffix = if is_current { " (current)" } else { "" };
             let status_color = if matches!(entry, SprintAssignEntry::Completed(_)) {
-                Color::Green
+                theme.color(ThemeToken::ActiveItem)
             } else {
-                Color::Red
+                theme.color(ThemeToken::Error)
             };
             let style = if is_focused {
-                Style::default().fg(Color::White).bg(highlight_bg)
+                theme.style(ThemeToken::NormalText).bg(highlight_bg)
             } else {
                 Style::default().fg(status_color)
             };

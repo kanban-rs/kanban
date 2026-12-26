@@ -2,10 +2,7 @@ use crate::components::metadata_line_multi;
 use crate::theme::*;
 use kanban_core::AppConfig;
 use kanban_domain::{Board, Card, Sprint};
-use ratatui::{
-    style::{Color, Style},
-    text::{Line, Span},
-};
+use ratatui::text::{Line, Span};
 
 pub fn build_title_lines(card: &Card) -> String {
     card.title.clone()
@@ -18,6 +15,7 @@ pub fn build_metadata_lines(
     app_config: &AppConfig,
 ) -> Vec<Line<'static>> {
     let text_styles = crate::theme::text_styles(app_config);
+    let theme = Theme::dark().with_overrides(ColorOverrides::from_config(app_config));
     vec![
         metadata_line_multi(
             vec![
@@ -40,7 +38,7 @@ pub fn build_metadata_lines(
         if let Some(due_date) = card.due_date {
             Line::from(Span::styled(
                 format!("Due: {}", due_date.format("%Y-%m-%d %H:%M")),
-                Style::default().fg(Color::Red),
+                theme.style(ThemeToken::Error),
             ))
         } else {
             Line::from(Span::styled("No due date", text_styles.secondary))
@@ -86,6 +84,7 @@ pub fn build_description_lines(card: &Card, text_styles: TextStyles) -> Vec<Line
 }
 
 pub fn build_sprint_logs_lines(card: &Card, text_styles: TextStyles) -> Vec<Line<'static>> {
+    let theme = Theme::dark();
     let mut sprint_log_lines = vec![];
 
     let max_visible = 3;
@@ -111,7 +110,7 @@ pub fn build_sprint_logs_lines(card: &Card, text_styles: TextStyles) -> Vec<Line
             Span::styled(format!("{}. ", absolute_idx + 1), text_styles.secondary),
             Span::styled(
                 format!("{} ", sprint_name_str),
-                Style::default().fg(Color::Cyan),
+                theme.style(ThemeToken::FieldLabel),
             ),
             Span::styled(status_str, text_styles.secondary),
         ]));

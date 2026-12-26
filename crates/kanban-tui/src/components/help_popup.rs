@@ -1,9 +1,10 @@
 use crate::app::App;
 use crate::components::centered_rect;
 use crate::components::ListItemConfig;
+use crate::theme::ThemeToken;
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::Modifier,
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
@@ -27,6 +28,7 @@ pub fn help_popup_viewport_height(frame_area: Rect) -> usize {
 
 pub fn render_help_popup(app: &App, frame: &mut Frame) {
     use crate::keybindings::KeybindingRegistry;
+    let theme = app.theme();
 
     let area = centered_rect(80, 80, frame.area());
     frame.render_widget(Clear, area);
@@ -56,8 +58,8 @@ pub fn render_help_popup(app: &App, frame: &mut Frame) {
         Paragraph::new(vec![
             Line::from(Span::styled(
                 context.name.clone(),
-                Style::default()
-                    .fg(Color::Cyan)
+                theme
+                    .style(ThemeToken::FieldLabel)
                     .add_modifier(Modifier::BOLD),
             )),
             Line::from(""),
@@ -97,7 +99,10 @@ pub fn render_help_popup(app: &App, frame: &mut Frame) {
             let style = config.item_style();
             Some(Line::from(vec![
                 Span::styled(prefix.to_string(), style),
-                Span::styled(binding.key.to_string(), Style::default().fg(Color::Yellow)),
+                Span::styled(
+                    binding.key.to_string(),
+                    theme.style(ThemeToken::HighlightText),
+                ),
                 Span::raw(" "),
                 Span::styled(binding.description.clone(), style),
             ]))
@@ -116,8 +121,8 @@ pub fn render_help_popup(app: &App, frame: &mut Frame) {
         Line::from(""),
         Line::from(Span::styled(
             "j/k or ↑↓: navigate | Enter: activate | ESC or ?: close",
-            Style::default()
-                .fg(Color::DarkGray)
+            theme
+                .style(ThemeToken::SecondaryText)
                 .add_modifier(Modifier::ITALIC),
         )),
     ]);

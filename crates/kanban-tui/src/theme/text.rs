@@ -1,4 +1,4 @@
-use super::colors::{LABEL_TEXT, NORMAL_TEXT};
+use super::{ColorOverrides, Theme, ThemeToken};
 use kanban_core::AppConfig;
 use ratatui::style::Style;
 
@@ -17,19 +17,15 @@ pub fn default_text_styles() -> TextStyles {
     text_styles(&AppConfig::default())
 }
 
-/// Pure resolution of the configured text colors against [`AppConfig`]:
-/// unset, empty, or invalid values fall back to the built-in defaults
-/// (`NORMAL_TEXT` / `LABEL_TEXT`), exactly like [`super::highlight_background`].
+/// Pure resolution of the configured text colors against [`AppConfig`],
+/// routed through the [`Theme`]: the dark palette with the two text config
+/// keys applied as overrides. Unset/empty/invalid values fall back to the
+/// built-in defaults, exactly as before.
 pub fn text_styles(config: &AppConfig) -> TextStyles {
+    let theme = Theme::dark().with_overrides(ColorOverrides::from_config(config));
     TextStyles {
-        normal: Style::default().fg(config
-            .primary_text_color()
-            .map(super::to_color)
-            .unwrap_or(NORMAL_TEXT)),
-        secondary: Style::default().fg(config
-            .secondary_text_color()
-            .map(super::to_color)
-            .unwrap_or(LABEL_TEXT)),
+        normal: theme.style(ThemeToken::NormalText),
+        secondary: theme.style(ThemeToken::SecondaryText),
     }
 }
 

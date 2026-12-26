@@ -1,6 +1,7 @@
 use crate::app::{App, AppMode, DialogMode};
 use crate::theme::{
-    default_highlight_background, error_text, to_color, TextStyles, DEFAULT_HIGHLIGHT_HEX,
+    default_highlight_background, error_text, to_color, TextStyles, ThemeToken,
+    DEFAULT_HIGHLIGHT_HEX,
 };
 use kanban_core::HexColor;
 use ratatui::{
@@ -58,6 +59,7 @@ pub fn render_settings_view(app: &App, frame: &mut Frame, area: Rect) {
 }
 
 fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, config_location: &str) {
+    let theme = app.theme();
     use crate::app::SettingsFocus;
     use crate::components::detail_view::{
         metadata_line_selectable, metadata_line_styled, FieldSectionConfig,
@@ -175,13 +177,13 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
                 config_lines.push(metadata_line_styled(
                     "Storage Backend",
                     &app.config_storage_backend,
-                    Style::default().fg(Color::DarkGray),
+                    theme.style(ThemeToken::SecondaryText),
                     app.text_styles(),
                 ));
                 config_lines.push(metadata_line_styled(
                     "Storage Location",
                     &app.config_storage_location,
-                    Style::default().fg(Color::DarkGray),
+                    theme.style(ThemeToken::SecondaryText),
                     app.text_styles(),
                 ));
             }
@@ -292,6 +294,7 @@ fn render_settings_config_file(app: &App, frame: &mut Frame, area: Rect, config_
 }
 
 fn render_settings_storage(app: &App, frame: &mut Frame, area: Rect) {
+    let theme = app.theme();
     use crate::app::SettingsFocus;
     use crate::components::detail_view::{metadata_line_selectable, FieldSectionConfig};
 
@@ -313,14 +316,14 @@ fn render_settings_storage(app: &App, frame: &mut Frame, area: Rect) {
     let instance_id = app.ctx.backend().instance_id().to_string();
     let export_selected = is_storage_selected(3);
     let export_checkbox_style = if export_selected {
-        Style::default().fg(Color::Yellow).bg(highlight_bg)
+        theme.style(ThemeToken::HighlightText).bg(highlight_bg)
     } else {
-        Style::default().fg(Color::Yellow)
+        theme.style(ThemeToken::HighlightText)
     };
     let export_text_style = if export_selected {
-        Style::default().fg(Color::White).bg(highlight_bg)
+        theme.style(ThemeToken::NormalText).bg(highlight_bg)
     } else {
-        Style::default().fg(Color::White)
+        theme.style(ThemeToken::NormalText)
     };
     let storage_lines = vec![
         metadata_line_selectable(

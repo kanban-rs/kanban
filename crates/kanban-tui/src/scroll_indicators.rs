@@ -1,5 +1,5 @@
+use crate::theme::{Theme, ThemeToken};
 use kanban_view::scroll_indicators::{scroll_indicator, ScrollDirection, ScrollIndicator};
-use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
 /// Format a `kanban-view` scroll indicator as the TUI's indicator line text,
@@ -23,7 +23,7 @@ fn render_indicator<'a>(
     scroll_indicator(show, count, direction).map(|indicator| {
         Line::from(Span::styled(
             indicator_text(&indicator, label),
-            Style::default().fg(Color::DarkGray),
+            Theme::dark().style(ThemeToken::SecondaryText),
         ))
     })
 }

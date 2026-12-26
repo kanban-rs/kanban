@@ -1,4 +1,5 @@
 use super::colors::SELECTED_BG;
+use super::{ColorOverrides, Theme, ThemeToken};
 use kanban_core::{AppConfig, HexColor};
 use ratatui::style::Color;
 
@@ -11,10 +12,8 @@ pub fn to_color(color: HexColor) -> Color {
 }
 
 pub fn highlight_background(config: &AppConfig) -> Color {
-    config
-        .background_highlight_color()
-        .map(to_color)
-        .unwrap_or(SELECTED_BG)
+    let theme = Theme::dark().with_overrides(ColorOverrides::from_config(config));
+    theme.resolve_color(ThemeToken::SelectedBg)
 }
 
 pub fn default_highlight_background() -> Color {

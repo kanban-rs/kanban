@@ -1,21 +1,23 @@
 use crate::app::App;
 use crate::components::centered_rect;
+use crate::theme::ThemeToken;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Style},
+    style::Style,
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
 };
 
 pub fn render_conflict_resolution_popup(app: &App, frame: &mut Frame) {
+    let theme = app.theme();
     let area = centered_rect(70, 40, frame.area());
     frame.render_widget(Clear, area);
 
     let block = Block::default()
         .title("File Conflict Detected")
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -33,13 +35,13 @@ pub fn render_conflict_resolution_popup(app: &App, frame: &mut Frame) {
     let message = Paragraph::new(
         "The file was modified by another instance.\nChoose how to resolve this conflict:",
     )
-    .style(Style::default().fg(Color::Yellow));
+    .style(theme.style(ThemeToken::HighlightText));
     frame.render_widget(message, chunks[0]);
 
     let options = vec![
         Line::from(Span::styled(
             "(O)verwrite",
-            Style::default().fg(Color::Cyan),
+            theme.style(ThemeToken::FieldLabel),
         )),
         Line::from(Span::styled(
             "  Keep your changes and overwrite the file",
@@ -48,7 +50,7 @@ pub fn render_conflict_resolution_popup(app: &App, frame: &mut Frame) {
         Line::from(""),
         Line::from(Span::styled(
             "(T)ake theirs",
-            Style::default().fg(Color::Cyan),
+            theme.style(ThemeToken::FieldLabel),
         )),
         Line::from(Span::styled(
             "  Discard your changes and reload the file",
@@ -64,13 +66,14 @@ pub fn render_conflict_resolution_popup(app: &App, frame: &mut Frame) {
 }
 
 pub fn render_external_change_detected_popup(app: &App, frame: &mut Frame) {
+    let theme = app.theme();
     let area = centered_rect(70, 40, frame.area());
     frame.render_widget(Clear, area);
 
     let block = Block::default()
         .title("External File Change Detected")
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -88,17 +91,20 @@ pub fn render_external_change_detected_popup(app: &App, frame: &mut Frame) {
     let message = Paragraph::new(
         "The file was modified by another instance.\nYou have unsaved changes. Choose an action:",
     )
-    .style(Style::default().fg(Color::Yellow));
+    .style(theme.style(ThemeToken::HighlightText));
     frame.render_widget(message, chunks[0]);
 
     let options = vec![
-        Line::from(Span::styled("(R)eload", Style::default().fg(Color::Cyan))),
+        Line::from(Span::styled(
+            "(R)eload",
+            theme.style(ThemeToken::FieldLabel),
+        )),
         Line::from(Span::styled(
             "  Discard your changes and reload the file",
             app.text_styles().secondary,
         )),
         Line::from(""),
-        Line::from(Span::styled("(K)eep", Style::default().fg(Color::Cyan))),
+        Line::from(Span::styled("(K)eep", theme.style(ThemeToken::FieldLabel))),
         Line::from(Span::styled(
             "  Continue with your changes (save will overwrite)",
             app.text_styles().secondary,

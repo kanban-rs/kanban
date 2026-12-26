@@ -7,7 +7,6 @@ use kanban_domain::card_lifecycle::sorted_board_columns;
 use kanban_domain::{LoadState, SprintStatus};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Style},
     text::{Line, Span},
     widgets::Paragraph,
     Frame,
@@ -118,7 +117,7 @@ fn render_board_settings_section(
             settings_lines.push(metadata_line_styled(
                 "Active Sprint Card Prefix",
                 sprint_prefix,
-                Style::default().fg(Color::Cyan),
+                app.theme().style(ThemeToken::FieldLabel),
                 text_styles,
             ));
         }

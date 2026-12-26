@@ -1,14 +1,14 @@
 use crate::app::{App, AppMode};
-use crate::theme::TextStyles;
+use crate::theme::{TextStyles, ThemeToken};
 use ratatui::{
     layout::Rect,
-    style::{Color, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph},
     Frame,
 };
 
 pub fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
+    let theme = app.theme();
     if let Some(search) = app
         .filter
         .active_search()
@@ -30,7 +30,7 @@ pub fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
         };
 
         let footer_line = Line::from(vec![
-            Span::styled(search_text, Style::default().fg(Color::Yellow)),
+            Span::styled(search_text, theme.style(ThemeToken::HighlightText)),
             Span::styled(
                 format!("{:width$}", "", width = padding as usize),
                 app.text_styles().secondary,
@@ -61,7 +61,7 @@ pub fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
         };
 
         let footer_line = Line::from(vec![
-            Span::styled(search_text, Style::default().fg(Color::White)),
+            Span::styled(search_text, theme.style(ThemeToken::NormalText)),
             Span::styled(
                 format!("{:width$}", "", width = padding as usize),
                 app.text_styles().secondary,

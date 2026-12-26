@@ -1,8 +1,9 @@
 use crate::app::App;
 use crate::components::centered_rect;
+use crate::theme::ThemeToken;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Style},
+    style::Style,
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
@@ -17,13 +18,14 @@ pub fn render_manage_children_popup(app: &App, frame: &mut Frame) {
 }
 
 fn render_relationship_popup(app: &App, frame: &mut Frame, title: &str) {
+    let theme = app.theme();
     let area = centered_rect(60, 70, frame.area());
     frame.render_widget(Clear, area);
 
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -44,10 +46,11 @@ fn render_relationship_popup(app: &App, frame: &mut Frame, title: &str) {
 }
 
 fn render_relationship_search_box(app: &App, frame: &mut Frame, area: ratatui::layout::Rect) {
+    let theme = app.theme();
     let search_border_style = if app.relationship.search_active {
-        Style::default().fg(Color::Yellow)
+        theme.style(ThemeToken::HighlightText)
     } else {
-        Style::default().fg(Color::Gray)
+        theme.style(ThemeToken::Muted)
     };
     let search_block = Block::default()
         .title("Search")
@@ -56,18 +59,21 @@ fn render_relationship_search_box(app: &App, frame: &mut Frame, area: ratatui::l
 
     let search_text: Line = if app.relationship.search_active {
         Line::from(vec![
-            Span::styled(&app.relationship.search, Style::default().fg(Color::White)),
-            Span::styled("_", Style::default().fg(Color::Yellow)),
+            Span::styled(
+                &app.relationship.search,
+                theme.style(ThemeToken::NormalText),
+            ),
+            Span::styled("_", theme.style(ThemeToken::HighlightText)),
         ])
     } else if app.relationship.search.is_empty() {
         Line::from(Span::styled(
             "/ to search",
-            Style::default().fg(Color::DarkGray),
+            theme.style(ThemeToken::SecondaryText),
         ))
     } else {
         Line::from(Span::styled(
             &app.relationship.search,
-            Style::default().fg(Color::White),
+            theme.style(ThemeToken::NormalText),
         ))
     };
 
@@ -76,6 +82,7 @@ fn render_relationship_search_box(app: &App, frame: &mut Frame, area: ratatui::l
 }
 
 fn render_relationship_card_list(app: &App, frame: &mut Frame, area: ratatui::layout::Rect) {
+    let theme = app.theme();
     let highlight_bg = app.highlight_bg();
     let filtered_cards: Vec<_> = if app.relationship.search.is_empty() {
         app.relationship.card_ids.clone()
@@ -105,11 +112,11 @@ fn render_relationship_card_list(app: &App, frame: &mut Frame, area: ratatui::la
             let checkbox = if is_checked { "[✓]" } else { "[ ]" };
 
             let style = if is_selected {
-                Style::default().fg(Color::White).bg(highlight_bg)
+                theme.style(ThemeToken::NormalText).bg(highlight_bg)
             } else if is_checked {
-                Style::default().fg(Color::Green)
+                theme.style(ThemeToken::ActiveItem)
             } else {
-                Style::default().fg(Color::White)
+                theme.style(ThemeToken::NormalText)
             };
 
             lines.push(Line::from(Span::styled(
@@ -122,7 +129,7 @@ fn render_relationship_card_list(app: &App, frame: &mut Frame, area: ratatui::la
     if lines.is_empty() {
         lines.push(Line::from(Span::styled(
             "No eligible cards found",
-            Style::default().fg(Color::DarkGray),
+            theme.style(ThemeToken::SecondaryText),
         )));
     }
 
@@ -137,6 +144,6 @@ fn render_relationship_instructions(app: &App, frame: &mut Frame, area: ratatui:
         "j/k: navigate | Space: toggle | /: search | Esc: close"
     };
     let instructions =
-        Paragraph::new(instructions_text).style(Style::default().fg(Color::DarkGray));
+        Paragraph::new(instructions_text).style(app.theme().style(ThemeToken::SecondaryText));
     frame.render_widget(instructions, area);
 }

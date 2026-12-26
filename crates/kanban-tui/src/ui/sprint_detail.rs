@@ -6,7 +6,7 @@ use kanban_domain::Model;
 use kanban_domain::{LoadState, Sprint, SprintStatus};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::Modifier,
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph},
     Frame,
@@ -89,6 +89,7 @@ fn sprint_header_lines(
 }
 
 fn sprint_date_lines(sprint: &Sprint, text_styles: crate::theme::TextStyles) -> Vec<Line<'static>> {
+    let theme = Theme::dark();
     let mut lines = vec![];
     if let Some(start) = sprint.start_date {
         lines.push(metadata_line(
@@ -99,7 +100,7 @@ fn sprint_date_lines(sprint: &Sprint, text_styles: crate::theme::TextStyles) -> 
     }
     if let Some(end) = sprint.end_date {
         let end_style = if sprint.is_ended(chrono::Utc::now()) {
-            Style::default().fg(Color::Red)
+            theme.style(ThemeToken::Error)
         } else {
             text_styles.normal
         };
@@ -131,8 +132,8 @@ fn sprint_card_assignment_lines(
     let mut lines = vec![metadata_line_styled(
         "Cards Assigned",
         card_count.to_string(),
-        Style::default()
-            .fg(Color::Cyan)
+        app.theme()
+            .style(ThemeToken::FieldLabel)
             .add_modifier(Modifier::BOLD),
         text_styles,
     )];
@@ -320,15 +321,15 @@ pub(super) fn render_sprint_task_panel_with_selection(
 
     lines.push(Line::from(Span::styled(
         format!("Points: {}", points),
-        Style::default()
-            .fg(Color::Cyan)
+        app.theme()
+            .style(ThemeToken::FieldLabel)
             .add_modifier(Modifier::BOLD),
     )));
 
     let border_style = if is_focused {
         app.accent_styles().focused
     } else {
-        Style::default().fg(Color::DarkGray)
+        app.theme().style(ThemeToken::SecondaryText)
     };
 
     let content = Paragraph::new(lines).block(

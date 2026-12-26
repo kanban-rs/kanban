@@ -3,7 +3,7 @@ use crate::components::*;
 use crate::theme::*;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Modifier, Style},
+    style::Modifier,
     text::{Line, Span},
     widgets::Paragraph,
     Frame,
@@ -15,6 +15,7 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
     let Some(ref dialog) = app.export_dialog else {
         return;
     };
+    let theme = app.theme();
 
     match dialog.step {
         ExportStep::SelectBoards => {
@@ -50,11 +51,11 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
                         "[ ] "
                     };
                     let style = if i == dialog.cursor {
-                        Style::default()
-                            .fg(Color::Yellow)
+                        theme
+                            .style(ThemeToken::HighlightText)
                             .add_modifier(Modifier::BOLD)
                     } else {
-                        Style::default().fg(Color::White)
+                        theme.style(ThemeToken::NormalText)
                     };
                     Line::from(Span::styled(format!("{}{}", checkbox, name), style))
                 })
@@ -65,7 +66,7 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
 
             let hint = Paragraph::new(Line::from(vec![Span::styled(
                 "Space: toggle | a: all | Enter: next | Esc: cancel",
-                Style::default().fg(Color::DarkGray),
+                theme.style(ThemeToken::SecondaryText),
             )]));
             frame.render_widget(hint, chunks[1]);
         }
@@ -86,27 +87,27 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
                 .split(inner);
 
             let filename_label = Paragraph::new(Line::from(vec![
-                Span::styled("Filename: ", Style::default().fg(Color::Cyan)),
-                Span::styled(&dialog.filename, Style::default().fg(Color::White)),
-                Span::styled("_", Style::default().fg(Color::Yellow)),
+                Span::styled("Filename: ", theme.style(ThemeToken::FieldLabel)),
+                Span::styled(&dialog.filename, theme.style(ThemeToken::NormalText)),
+                Span::styled("_", theme.style(ThemeToken::HighlightText)),
             ]));
             frame.render_widget(filename_label, chunks[0]);
 
             frame.render_widget(Paragraph::new(""), chunks[1]);
 
             let json_style = if dialog.format == ExportFormat::Json {
-                Style::default()
-                    .fg(Color::Yellow)
+                theme
+                    .style(ThemeToken::HighlightText)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::White)
+                theme.style(ThemeToken::NormalText)
             };
             let sqlite_style = if dialog.format == ExportFormat::Sqlite {
-                Style::default()
-                    .fg(Color::Yellow)
+                theme
+                    .style(ThemeToken::HighlightText)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::White)
+                theme.style(ThemeToken::NormalText)
             };
             let json_radio = if dialog.format == ExportFormat::Json {
                 "(*)"
@@ -120,7 +121,7 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
             };
 
             let format_line = Paragraph::new(Line::from(vec![
-                Span::styled("Format: ", Style::default().fg(Color::Cyan)),
+                Span::styled("Format: ", theme.style(ThemeToken::FieldLabel)),
                 Span::styled(format!("{} JSON  ", json_radio), json_style),
                 Span::styled(format!("{} SQLite", sqlite_radio), sqlite_style),
             ]));
@@ -128,7 +129,7 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
 
             let hint = Paragraph::new(Line::from(vec![Span::styled(
                 "Tab: format | Enter: export | Esc: back",
-                Style::default().fg(Color::DarkGray),
+                theme.style(ThemeToken::SecondaryText),
             )]));
             frame.render_widget(hint, chunks[3]);
         }

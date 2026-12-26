@@ -1,4 +1,5 @@
 use crate::app::App;
+use crate::theme::ThemeToken;
 use crate::ui::{load_state_body, render_unavailable_panel};
 use kanban_domain::{LoadState, SprintStatus};
 use kanban_view::selection_dialog::{
@@ -259,11 +260,12 @@ impl SelectionDialog for CarryOverSprintDialog {
         use crate::components::centered_rect;
         use ratatui::{
             layout::{Constraint, Direction, Layout},
-            style::{Color, Style},
+            style::Style,
             text::{Line, Span},
             widgets::{Block, Borders, Clear, Paragraph},
         };
 
+        let theme = app.theme();
         let highlight_bg = app.highlight_bg();
         let area = centered_rect(60, 50, frame.area());
         frame.render_widget(Clear, area);
@@ -272,7 +274,7 @@ impl SelectionDialog for CarryOverSprintDialog {
         let block = Block::default()
             .title(title.as_str())
             .borders(Borders::ALL)
-            .style(Style::default().bg(Color::Black));
+            .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
 
         let inner = block.inner(area);
         frame.render_widget(block, area);
@@ -284,7 +286,7 @@ impl SelectionDialog for CarryOverSprintDialog {
             .split(inner);
 
         let label =
-            Paragraph::new("Select target sprint:").style(Style::default().fg(Color::Yellow));
+            Paragraph::new("Select target sprint:").style(theme.style(ThemeToken::HighlightText));
         frame.render_widget(label, chunks[0]);
 
         let mut lines = vec![];
@@ -302,9 +304,9 @@ impl SelectionDialog for CarryOverSprintDialog {
                             app.dialog_input.carry_over_sprint_selection.get() == Some(idx);
 
                         let style = if is_selected {
-                            Style::default().fg(Color::White).bg(highlight_bg)
+                            theme.style(ThemeToken::NormalText).bg(highlight_bg)
                         } else {
-                            Style::default().fg(Color::White)
+                            theme.style(ThemeToken::NormalText)
                         };
 
                         let prefix = if is_selected { "> " } else { "  " };
@@ -352,18 +354,19 @@ impl SelectionDialog for SprintAssignDialog {
         use crate::components::centered_rect;
         use ratatui::{
             layout::{Constraint, Direction, Layout},
-            style::{Color, Style},
+            style::Style,
             text::{Line, Span},
             widgets::{Block, Borders, Clear, Paragraph},
         };
 
+        let theme = app.theme();
         let area = centered_rect(60, 50, frame.area());
         frame.render_widget(Clear, area);
 
         let block = Block::default()
             .title("Assign to Sprint")
             .borders(Borders::ALL)
-            .style(Style::default().bg(Color::Black));
+            .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
 
         let inner = block.inner(area);
         frame.render_widget(block, area);
@@ -379,13 +382,13 @@ impl SelectionDialog for SprintAssignDialog {
             .split(inner);
 
         frame.render_widget(
-            Paragraph::new("Select sprint:").style(Style::default().fg(Color::Yellow)),
+            Paragraph::new("Select sprint:").style(theme.style(ThemeToken::HighlightText)),
             chunks[0],
         );
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 "Space: select | Enter: assign | Esc: cancel",
-                Style::default().fg(Color::DarkGray),
+                theme.style(ThemeToken::SecondaryText),
             ))),
             chunks[2],
         );

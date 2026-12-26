@@ -3,7 +3,7 @@ use crate::components::{
     card_list_item::{render_card_list_item, CardListItemConfig, SprintTier},
     PanelConfig,
 };
-use crate::theme::deleted_view_focused_border;
+use crate::theme::{deleted_view_focused_border, ThemeToken};
 use crate::ui::load_state_body;
 use kanban_domain::card_lifecycle::sorted_board_columns;
 use kanban_domain::LoadState;
@@ -172,8 +172,8 @@ impl RenderStrategy for SinglePanelRenderer {
                                                 "── {} ({}) ──",
                                                 boundary.column_name, boundary.card_count
                                             ),
-                                            ratatui::style::Style::default()
-                                                .fg(ratatui::style::Color::Cyan)
+                                            app.theme()
+                                                .style(ThemeToken::FieldLabel)
                                                 .add_modifier(ratatui::style::Modifier::BOLD),
                                         )));
                                         columns_shown.insert(card_column_idx);
