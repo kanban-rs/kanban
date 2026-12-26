@@ -8,6 +8,33 @@ use ratatui::style::{Color, Style};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
     palette: Palette,
+    overrides: ColorOverrides,
+}
+
+/// The five configurable color roles, parsed from [`kanban_core::AppConfig`].
+/// Each maps onto exactly one [`ThemeToken`]; `None` means "use the palette".
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ColorOverrides {
+    pub selected_bg: Option<Color>,
+    pub normal_text: Option<Color>,
+    pub secondary_text: Option<Color>,
+    pub focused_border: Option<Color>,
+    pub unfocused_border: Option<Color>,
+}
+
+impl ColorOverrides {
+    /// Parse the five config keys; unset/empty/invalid already resolve to
+    /// `None` via the `AppConfig` accessors, preserving per-key fallback.
+    pub fn from_config(config: &kanban_core::AppConfig) -> Self {
+        use super::highlight::to_color;
+        Self {
+            selected_bg: config.background_highlight_color().map(to_color),
+            normal_text: config.primary_text_color().map(to_color),
+            secondary_text: config.secondary_text_color().map(to_color),
+            focused_border: config.focused_accent_color().map(to_color),
+            unfocused_border: config.accent_color().map(to_color),
+        }
+    }
 }
 
 /// Which built-in palette a [`Theme`] resolves tokens against. `Light` is
@@ -21,19 +48,48 @@ impl Theme {
     pub fn dark() -> Self {
         Self {
             palette: Palette::Dark,
+            overrides: ColorOverrides::default(),
         }
     }
 
-    /// Resolve a token to its palette color. Single resolution point.
+    /// Attach config overrides so [`Theme::style`] resolves through them.
+    pub fn with_overrides(mut self, overrides: ColorOverrides) -> Self {
+        self.overrides = overrides;
+        self
+    }
+
+    /// Resolve a token to its palette color (ignores config overrides).
     pub fn color(&self, token: ThemeToken) -> Color {
         match self.palette {
             Palette::Dark => dark_color(token),
         }
     }
 
-    /// The single style resolution point: palette color as foreground.
+    /// Palette color with the config override for this token applied.
+    pub fn resolve_color(&self, token: ThemeToken) -> Color {
+        match token {
+            ThemeToken::SelectedBg if self.overrides.selected_bg.is_some() => {
+                self.overrides.selected_bg.unwrap()
+            }
+            ThemeToken::NormalText if self.overrides.normal_text.is_some() => {
+                self.overrides.normal_text.unwrap()
+            }
+            ThemeToken::SecondaryText if self.overrides.secondary_text.is_some() => {
+                self.overrides.secondary_text.unwrap()
+            }
+            ThemeToken::FocusedBorder if self.overrides.focused_border.is_some() => {
+                self.overrides.focused_border.unwrap()
+            }
+            ThemeToken::UnfocusedBorder if self.overrides.unfocused_border.is_some() => {
+                self.overrides.unfocused_border.unwrap()
+            }
+            _ => self.color(token),
+        }
+    }
+
+    /// The single style resolution point: resolved color as foreground.
     pub fn style(&self, token: ThemeToken) -> Style {
-        Style::default().fg(self.color(token))
+        Style::default().fg(self.resolve_color(token))
     }
 }
 
