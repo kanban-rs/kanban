@@ -9,10 +9,10 @@
 #       (/primary_text_color etc.), substitutes its hex value
 #       (:s/"#.*"/"#rrggbb"/), and saves (:wq). The TUI reloads the config
 #       immediately, so each edited color shows up live:
-#         primary_text_color   -> #ff5555  (card/metadata text turns red)
-#         secondary_text_color -> #8be9fd  (de-emphasized text turns cyan)
-#         focused_accent_color -> #ffb86c  (focused section border/title turns orange)
-#         unfocused_accent_color -> #bd93f9 (unfocused borders/title turn purple)
+#         primary_text_color   -> #ff0000  (card/metadata text turns red)
+#         secondary_text_color -> #00ff00  (de-emphasized text turns green)
+#         focused_accent_color -> #ffff00  (focused section border/title turns yellow)
+#         unfocused_accent_color -> #ff00ff (unfocused borders/title turn magenta)
 #   B6: Press r to reset every color back to the built-in defaults (the
 #       reset-all-colors settings action), quit, and remove the isolated
 #       config file so the recording is reproducible.
@@ -40,52 +40,52 @@ Sleep 1500ms
 Type "S"
 Sleep 800ms
 
-# Beat 2: primary_text_color -> #ff5555 (red text)
+# Beat 2: primary_text_color -> #ff0000 (red text)
 Type "e"
 Sleep 900ms
 Type "/primary_text_color"
 Enter
 Sleep 300ms
-Type ':s/"#.*"/"#ff5555"/'
+Type ':s/"#.*"/"#ff0000"/'
 Enter
 Sleep 300ms
 Type ":wq"
 Enter
 Sleep 2200ms
 
-# Beat 3: secondary_text_color -> #8be9fd (cyan text)
+# Beat 3: secondary_text_color -> #00ff00 (green text)
 Type "e"
 Sleep 900ms
 Type "/secondary_text_color"
 Enter
 Sleep 300ms
-Type ':s/"#.*"/"#8be9fd"/'
+Type ':s/"#.*"/"#00ff00"/'
 Enter
 Sleep 300ms
 Type ":wq"
 Enter
 Sleep 2200ms
 
-# Beat 4: focused_accent_color -> #ffb86c (orange borders/titles)
+# Beat 4: focused_accent_color -> #ffff00 (yellow borders/titles)
 Type "e"
 Sleep 900ms
 Type "/focused_accent_color"
 Enter
 Sleep 300ms
-Type ':s/"#.*"/"#ffb86c"/'
+Type ':s/"#.*"/"#ffff00"/'
 Enter
 Sleep 300ms
 Type ":wq"
 Enter
 Sleep 2200ms
 
-# Beat 5: unfocused_accent_color -> #bd93f9 (purple borders/titles)
+# Beat 5: unfocused_accent_color -> #ff00ff (magenta borders/titles)
 Type "e"
 Sleep 900ms
 Type "/unfocused_accent_color"
 Enter
 Sleep 300ms
-Type ':s/"#.*"/"#bd93f9"/'
+Type ':s/"#.*"/"#ff00ff"/'
 Enter
 Sleep 300ms
 Type ":wq"
