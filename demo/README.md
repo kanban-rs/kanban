@@ -49,6 +49,32 @@ Open `demo.gif` in any image viewer or browser.
 - `Enter` — Select/open, or confirm a dialog
 - `q` — Quit
 
+## Additional Demos
+
+Beyond the hero demo, this directory holds focused feature demos. Each is a self-contained VHS tape whose header comment lists its beats. They are recorded directly with VHS from the fixtures directory (`record.sh` is hero-demo-specific). Inside the demo shell (`nix develop .#demo`) `EDITOR` is already set to the nvim wrapper; otherwise point `EDITOR` at `demo/nvim-editor.sh` first:
+
+```bash
+cd demo/fixtures
+vhs ../colors.tape
+mv colors.gif ../colors.gif
+```
+
+### Configurable Colors (`colors.tape`)
+
+Shows the configurable text and accent color feature end to end. Every beat edits a color through the external config editor on the Settings page, and the TUI reloads the config the moment the editor saves, so each edited color shows up live:
+
+1. **Launch + open Settings** — start kanban with an isolated config file (`KANBAN_CONFIG=demo-colors.toml`) and open Settings (`S`) from the boards panel. Settings stays open for every beat.
+2. **Text colors** — press `e` to open the config JSON in `$EDITOR`, search the key (`/primary_text_color`), substitute its hex (`:s/"#.*"/"#ff5555"/`), and save (`:wq`). Repeated for `secondary_text_color`.
+3. **Accent colors** — the same editor flow for `focused_accent_color` and `unfocused_accent_color`; these render on the focused/unfocused box borders and titles.
+4. **Reset** — press `r` in Settings to clear every color back to the built-in defaults ("All colors reset to defaults" banner), then quit and remove the isolated config file so the recording is reproducible.
+
+Gotcha: `S` opens Settings only from the boards panel. The tape deliberately does **not** enter a board first — entering one moves focus to the cards panel, where `S` no longer opens Settings.
+
+### Other Feature Demos
+
+- `background-highlight.tape` — sets and resets the background highlight color.
+- `labels.tape` — applies labels across cards and shows the applied-state marks.
+
 ## Modifying the Demo
 
 ### The Demo Fixture
@@ -151,8 +177,15 @@ The vim commands need proper timing:
 ```
 demo/
 ├── README.md              # This file
-├── demo.tape              # VHS recording script
+├── demo.tape              # Hero demo recording script
+├── demo.gif               # Rendered hero demo
 ├── record.sh              # Run this to generate demo.gif
+├── colors.tape            # Configurable text/accent colors demo
+├── colors.gif             # Rendered colors demo
+├── background-highlight.tape  # Background highlight demo
+├── background-highlight.gif   # Rendered background highlight demo
+├── labels.tape            # Labels demo
+├── labels.gif             # Rendered labels demo
 ├── shell.nix              # Demo dev shell (requires pkgs from flake — use nix develop .#demo)
 ├── nvim-editor.sh         # Wrapper for nvim in demo
 └── fixtures/
