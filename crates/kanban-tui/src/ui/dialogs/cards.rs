@@ -1,10 +1,11 @@
 use crate::app::App;
 use crate::components::*;
+use crate::theme::ThemeToken;
 use crate::ui::render_unavailable_panel;
 use kanban_domain::LoadState;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
@@ -24,6 +25,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
     };
 
     let sprint_visible = app.dialog_input.create_card_sprint_is_visible();
+    let theme = app.theme();
 
     let border_and_margin = 6;
     let dialog_height = if sprint_visible {
@@ -37,7 +39,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
     let block = Block::default()
         .title("Create New Task")
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -60,10 +62,10 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
     let title_focused = app.dialog_input.create_card_focus_is_title();
     let column_focused = app.dialog_input.create_card_focus_is_column();
     let sprint_focused = app.dialog_input.create_card_focus_is_sprint();
-    let unfocused_border = Style::default().fg(Color::DarkGray);
+    let unfocused_border = theme.style(ThemeToken::DialogUnfocusedBorder);
 
     frame.render_widget(
-        Paragraph::new("Task Title:").style(Style::default().fg(Color::Yellow)),
+        Paragraph::new("Task Title:").style(theme.style(ThemeToken::HighlightText)),
         chunks[0],
     );
 
@@ -90,7 +92,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
         .constraints([Constraint::Length(8), Constraint::Min(0)])
         .split(chunks[2]);
     frame.render_widget(
-        Paragraph::new("Column:").style(Style::default().fg(Color::Yellow)),
+        Paragraph::new("Column:").style(theme.style(ThemeToken::HighlightText)),
         column_chunks[0],
     );
 
@@ -115,7 +117,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
 
     if sprint_visible {
         frame.render_widget(
-            Paragraph::new("Sprint:").style(Style::default().fg(Color::Yellow)),
+            Paragraph::new("Sprint:").style(theme.style(ThemeToken::HighlightText)),
             chunks[3],
         );
 
@@ -190,6 +192,7 @@ pub(crate) fn render_assign_sprint_popup(app: &App, frame: &mut Frame) {
 }
 
 pub(crate) fn render_assign_multiple_cards_popup(app: &App, frame: &mut Frame) {
+    let theme = app.theme();
     let area = centered_rect(60, 50, frame.area());
     frame.render_widget(Clear, area);
 
@@ -199,7 +202,7 @@ pub(crate) fn render_assign_multiple_cards_popup(app: &App, frame: &mut Frame) {
             app.multi_select.selected_cards.len()
         ))
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -215,13 +218,13 @@ pub(crate) fn render_assign_multiple_cards_popup(app: &App, frame: &mut Frame) {
         .split(inner);
 
     frame.render_widget(
-        Paragraph::new("Select sprint:").style(Style::default().fg(Color::Yellow)),
+        Paragraph::new("Select sprint:").style(theme.style(ThemeToken::HighlightText)),
         chunks[0],
     );
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
             "Space: select | Enter: assign | Esc: cancel",
-            Style::default().fg(Color::DarkGray),
+            theme.style(ThemeToken::SecondaryText),
         ))),
         chunks[2],
     );
