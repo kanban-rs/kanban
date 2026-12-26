@@ -1,4 +1,4 @@
-use crate::theme::{active_item, normal_text};
+use crate::theme::{active_item, TextStyles};
 use ratatui::{
     style::{Color, Style},
     text::{Line, Span},
@@ -10,16 +10,18 @@ pub struct ListItemConfig {
     pub is_active: bool,
     pub is_multi_selected: bool,
     pub highlight_bg: Color,
+    pub text_styles: TextStyles,
 }
 
 impl ListItemConfig {
-    pub fn new(highlight_bg: Color) -> Self {
+    pub fn new(highlight_bg: Color, text_styles: TextStyles) -> Self {
         Self {
             is_selected: false,
             is_focused: false,
             is_active: false,
             is_multi_selected: false,
             highlight_bg,
+            text_styles,
         }
     }
 
@@ -44,7 +46,7 @@ impl ListItemConfig {
     }
 
     pub fn item_style(&self) -> Style {
-        let mut style = normal_text();
+        let mut style = self.text_styles.normal;
 
         if self.is_active {
             style = active_item();

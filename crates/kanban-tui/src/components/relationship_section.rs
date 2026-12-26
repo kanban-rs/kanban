@@ -18,6 +18,7 @@ pub fn resolve_relationship_cards(model: &Model, card_ids: &[Uuid]) -> Vec<Card>
         .collect()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn render_relationship_section(
     card_ids: &[Uuid],
     cards: &[Card],
@@ -26,6 +27,7 @@ pub fn render_relationship_section(
     list_component: &ListComponent,
     viewport_height: usize,
     highlight_bg: Color,
+    text_styles: TextStyles,
 ) -> Vec<Line<'static>> {
     let mut lines: Vec<Line> = Vec::new();
 
@@ -36,7 +38,7 @@ pub fn render_relationship_section(
             "Children" => "No children",
             _ => "No items",
         };
-        lines.push(Line::from(Span::styled(empty_text, label_text())));
+        lines.push(Line::from(Span::styled(empty_text, text_styles.secondary)));
     } else {
         // Get page info for scrolling
         let page_info = list_component.get_render_info(viewport_height);
@@ -54,14 +56,14 @@ pub fn render_relationship_section(
                 if let Some(card) = cards.iter().find(|c| c.id == card_id) {
                     let is_selected = list_component.selection.get() == Some(idx);
 
-                    let config = ListItemConfig::new(highlight_bg)
+                    let config = ListItemConfig::new(highlight_bg, text_styles)
                         .selected(is_selected)
                         .focused(is_selected && is_focused);
 
                     let style = config.item_style();
 
                     let line = Line::from(vec![
-                        Span::styled("→ ", label_text()),
+                        Span::styled("→ ", text_styles.secondary),
                         Span::styled(card.title.clone(), style),
                     ]);
                     lines.push(line);

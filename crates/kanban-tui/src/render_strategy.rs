@@ -3,7 +3,7 @@ use crate::components::{
     card_list_item::{render_card_list_item, CardListItemConfig, SprintTier},
     PanelConfig,
 };
-use crate::theme::{deleted_view_focused_border, label_text};
+use crate::theme::deleted_view_focused_border;
 use crate::ui::load_state_body;
 use kanban_domain::card_lifecycle::sorted_board_columns;
 use kanban_domain::LoadState;
@@ -64,6 +64,7 @@ impl RenderStrategy for SinglePanelRenderer {
     fn render(&self, app: &App, frame: &mut Frame, area: Rect) {
         let mut lines = vec![];
         let highlight_bg = app.highlight_bg();
+        let text_styles = app.text_styles();
 
         if let Some(board) = app.board_in_context() {
             {
@@ -93,7 +94,10 @@ impl RenderStrategy for SinglePanelRenderer {
                             } else {
                                 "  (Enter/Space) to add tasks"
                             };
-                            lines.push(Line::from(Span::styled(message, label_text())));
+                            lines.push(Line::from(Span::styled(
+                                message,
+                                app.text_styles().secondary,
+                            )));
                         } else {
                             let raw_viewport_height = area.height.saturating_sub(2) as usize;
                             let scroll_offset = task_list.get_scroll_offset();
@@ -196,6 +200,7 @@ impl RenderStrategy for SinglePanelRenderer {
                                             is_focused: app.focus.active
                                                 == crate::app::Focus::Cards,
                                             highlight_bg,
+                                            text_styles,
                                             is_multi_selected: app
                                                 .multi_select
                                                 .selected_cards
@@ -227,7 +232,7 @@ impl RenderStrategy for SinglePanelRenderer {
                                 if board_columns.is_empty() {
                                     lines.push(Line::from(Span::styled(
                                         "  No columns yet. Add columns in board settings.",
-                                        label_text(),
+                                        app.text_styles().secondary,
                                     )));
                                 } else {
                                     let message = if app.selection.active_board_id.is_some() {
@@ -235,10 +240,13 @@ impl RenderStrategy for SinglePanelRenderer {
                                     } else {
                                         "  (Enter/Space) to add tasks"
                                     };
-                                    lines.push(Line::from(Span::styled(message, label_text())));
+                                    lines.push(Line::from(Span::styled(
+                                        message,
+                                        app.text_styles().secondary,
+                                    )));
                                 }
                             }
-                            other => lines.extend(load_state_body("Columns", &other)),
+                            other => lines.extend(load_state_body("Columns", &other, text_styles)),
                         }
                     }
                 } else if let Some(task_list) = app.view.strategy.get_active_task_list() {
@@ -248,7 +256,10 @@ impl RenderStrategy for SinglePanelRenderer {
                         } else {
                             "  (Enter/Space) to add tasks"
                         };
-                        lines.push(Line::from(Span::styled(message, label_text())));
+                        lines.push(Line::from(Span::styled(
+                            message,
+                            app.text_styles().secondary,
+                        )));
                     } else {
                         let raw_viewport_height = area.height.saturating_sub(2) as usize;
 
@@ -296,6 +307,7 @@ impl RenderStrategy for SinglePanelRenderer {
                                             == Some(*card_idx),
                                         is_focused: app.focus.active == crate::app::Focus::Cards,
                                         highlight_bg,
+                                        text_styles,
                                         is_multi_selected: app
                                             .multi_select
                                             .selected_cards
@@ -323,7 +335,7 @@ impl RenderStrategy for SinglePanelRenderer {
         } else {
             lines.push(Line::from(Span::styled(
                 "  Select a project to preview tasks",
-                label_text(),
+                app.text_styles().secondary,
             )));
         }
 
@@ -331,7 +343,8 @@ impl RenderStrategy for SinglePanelRenderer {
 
         let mut panel_config = PanelConfig::new(title.clone())
             .with_focus_indicator(title)
-            .focused(app.focus.active == crate::app::Focus::Cards);
+            .focused(app.focus.active == crate::app::Focus::Cards)
+            .with_accent(app.accent_styles());
 
         if *app.get_base_mode() == crate::app::AppMode::ArchivedCardsView
             && app.focus.active == crate::app::Focus::Cards
@@ -349,6 +362,7 @@ pub struct MultiPanelRenderer;
 impl RenderStrategy for MultiPanelRenderer {
     fn render(&self, app: &App, frame: &mut Frame, area: Rect) {
         let highlight_bg = app.highlight_bg();
+        let text_styles = app.text_styles();
         if let Some(board) = app.board_in_context() {
             {
                 let task_lists = app.view.strategy.get_all_task_lists();
@@ -356,12 +370,13 @@ impl RenderStrategy for MultiPanelRenderer {
                 if task_lists.is_empty() {
                     let lines = vec![Line::from(Span::styled(
                         "  No columns yet. Add columns in board settings.",
-                        label_text(),
+                        app.text_styles().secondary,
                     ))];
 
                     let panel_config = PanelConfig::new("Tasks")
                         .with_focus_indicator("Tasks [2]")
-                        .focused(app.focus.active == crate::app::Focus::Cards);
+                        .focused(app.focus.active == crate::app::Focus::Cards)
+                        .with_accent(app.accent_styles());
 
                     let content = Paragraph::new(lines).block(panel_config.block());
                     frame.render_widget(content, area);
@@ -397,7 +412,10 @@ impl RenderStrategy for MultiPanelRenderer {
                         .unwrap_or(false);
 
                     if task_list.is_empty() {
-                        lines.push(Line::from(Span::styled("  (no tasks)", label_text())));
+                        lines.push(Line::from(Span::styled(
+                            "  (no tasks)",
+                            app.text_styles().secondary,
+                        )));
                     } else {
                         let raw_viewport_height = chunks[col_idx].height.saturating_sub(2) as usize;
 
@@ -448,6 +466,7 @@ impl RenderStrategy for MultiPanelRenderer {
                                         is_focused: app.focus.active == crate::app::Focus::Cards
                                             && is_focused_column,
                                         highlight_bg,
+                                        text_styles,
                                         is_multi_selected: app
                                             .multi_select
                                             .selected_cards
@@ -502,7 +521,8 @@ impl RenderStrategy for MultiPanelRenderer {
 
                     let mut panel_config = PanelConfig::new(title.as_str())
                         .with_focus_indicator(title.as_str())
-                        .focused(app.focus.active == crate::app::Focus::Cards && is_focused_column);
+                        .focused(app.focus.active == crate::app::Focus::Cards && is_focused_column)
+                        .with_accent(app.accent_styles());
 
                     if *app.get_base_mode() == crate::app::AppMode::ArchivedCardsView
                         && is_focused_column
@@ -518,12 +538,13 @@ impl RenderStrategy for MultiPanelRenderer {
         } else {
             let lines = vec![Line::from(Span::styled(
                 "  Select a project to preview tasks",
-                label_text(),
+                app.text_styles().secondary,
             ))];
 
             let panel_config = PanelConfig::new("Tasks")
                 .with_focus_indicator("Tasks [2]")
-                .focused(app.focus.active == crate::app::Focus::Cards);
+                .focused(app.focus.active == crate::app::Focus::Cards)
+                .with_accent(app.accent_styles());
 
             let content = Paragraph::new(lines).block(panel_config.block());
             frame.render_widget(content, area);

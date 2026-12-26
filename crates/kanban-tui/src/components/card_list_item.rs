@@ -36,19 +36,20 @@ pub struct CardListItemConfig<'a> {
     pub show_sprint_name: bool,
     pub animation_type: Option<AnimationType>,
     pub search_query: Option<&'a str>,
+    pub text_styles: TextStyles,
 }
 
 pub fn render_card_list_item(config: CardListItemConfig) -> Line<'static> {
     let is_done = config.card.status == CardStatus::Done;
 
-    let (checkbox, text_color) = if is_done {
-        ("[x]", DONE_TEXT)
+    let (checkbox, text_style) = if is_done {
+        ("[x]", config.text_styles.secondary)
     } else {
-        ("[ ]", NORMAL_TEXT)
+        ("[ ]", config.text_styles.normal)
     };
 
-    let mut base_style = Style::default().fg(text_color);
-    let mut title_style = Style::default().fg(text_color);
+    let mut base_style = text_style;
+    let mut title_style = text_style;
 
     if is_done {
         title_style = title_style.add_modifier(Modifier::CROSSED_OUT);
@@ -93,7 +94,7 @@ pub fn render_card_list_item(config: CardListItemConfig) -> Line<'static> {
     let mut points_style = if let Some(points) = config.card.points {
         points_style(points)
     } else {
-        normal_text()
+        config.text_styles.normal
     };
 
     if config.is_selected && config.is_focused {
@@ -122,7 +123,7 @@ pub fn render_card_list_item(config: CardListItemConfig) -> Line<'static> {
     spans.extend(title_spans);
 
     if !suffix_text.is_empty() {
-        let mut suffix_style = label_text();
+        let mut suffix_style = config.text_styles.secondary;
         if config.is_selected && config.is_focused {
             suffix_style = suffix_style.bg(config.highlight_bg);
         }
@@ -386,6 +387,7 @@ mod tests {
             is_selected: false,
             is_focused: false,
             highlight_bg: SELECTED_BG,
+            text_styles: crate::theme::text_styles(&kanban_core::AppConfig::default()),
             is_multi_selected: false,
             show_sprint_name: true,
             animation_type: None,
@@ -415,6 +417,7 @@ mod tests {
             is_selected: false,
             is_focused: false,
             highlight_bg: SELECTED_BG,
+            text_styles: crate::theme::text_styles(&kanban_core::AppConfig::default()),
             is_multi_selected: false,
             show_sprint_name: true,
             animation_type: None,

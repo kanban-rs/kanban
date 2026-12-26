@@ -1,6 +1,5 @@
 use crate::app::App;
 use crate::components::centered_rect;
-use crate::theme::*;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Style},
@@ -9,7 +8,7 @@ use ratatui::{
     Frame,
 };
 
-pub fn render_conflict_resolution_popup(_app: &App, frame: &mut Frame) {
+pub fn render_conflict_resolution_popup(app: &App, frame: &mut Frame) {
     let area = centered_rect(70, 40, frame.area());
     frame.render_widget(Clear, area);
 
@@ -44,7 +43,7 @@ pub fn render_conflict_resolution_popup(_app: &App, frame: &mut Frame) {
         )),
         Line::from(Span::styled(
             "  Keep your changes and overwrite the file",
-            label_text(),
+            app.text_styles().secondary,
         )),
         Line::from(""),
         Line::from(Span::styled(
@@ -53,18 +52,18 @@ pub fn render_conflict_resolution_popup(_app: &App, frame: &mut Frame) {
         )),
         Line::from(Span::styled(
             "  Discard your changes and reload the file",
-            label_text(),
+            app.text_styles().secondary,
         )),
     ];
     let options_para = Paragraph::new(options);
     frame.render_widget(options_para, chunks[1]);
 
-    let instructions =
-        Paragraph::new("Press O or T to choose, ESC to retry later").style(label_text());
+    let instructions = Paragraph::new("Press O or T to choose, ESC to retry later")
+        .style(app.text_styles().secondary);
     frame.render_widget(instructions, chunks[2]);
 }
 
-pub fn render_external_change_detected_popup(_app: &App, frame: &mut Frame) {
+pub fn render_external_change_detected_popup(app: &App, frame: &mut Frame) {
     let area = centered_rect(70, 40, frame.area());
     frame.render_widget(Clear, area);
 
@@ -96,19 +95,19 @@ pub fn render_external_change_detected_popup(_app: &App, frame: &mut Frame) {
         Line::from(Span::styled("(R)eload", Style::default().fg(Color::Cyan))),
         Line::from(Span::styled(
             "  Discard your changes and reload the file",
-            label_text(),
+            app.text_styles().secondary,
         )),
         Line::from(""),
         Line::from(Span::styled("(K)eep", Style::default().fg(Color::Cyan))),
         Line::from(Span::styled(
             "  Continue with your changes (save will overwrite)",
-            label_text(),
+            app.text_styles().secondary,
         )),
     ];
     let options_para = Paragraph::new(options);
     frame.render_widget(options_para, chunks[1]);
 
-    let instructions =
-        Paragraph::new("Press R or K to choose, ESC to continue").style(label_text());
+    let instructions = Paragraph::new("Press R or K to choose, ESC to continue")
+        .style(app.text_styles().secondary);
     frame.render_widget(instructions, chunks[2]);
 }

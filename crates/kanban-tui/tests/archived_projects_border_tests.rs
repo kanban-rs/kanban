@@ -71,7 +71,7 @@ fn test_the_live_projects_panel_border_is_unchanged() {
 
     assert_eq!(
         fg,
-        kanban_tui::theme::focused_border().fg,
+        kanban_tui::theme::default_accent_styles().focused.fg,
         "the live, focused projects panel border must stay the normal focused colour"
     );
 }
@@ -85,7 +85,7 @@ fn test_the_unfocused_archived_projects_panel_is_not_tinted() {
 
     assert_eq!(
         fg,
-        kanban_tui::theme::unfocused_border().fg,
+        kanban_tui::theme::default_accent_styles().unfocused.fg,
         "an unfocused archived projects panel must not be tinted"
     );
 }

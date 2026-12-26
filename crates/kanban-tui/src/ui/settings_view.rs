@@ -1,7 +1,6 @@
 use crate::app::{App, AppMode, DialogMode};
 use crate::theme::{
-    default_highlight_background, error_text, label_text, normal_text, to_color,
-    DEFAULT_HIGHLIGHT_HEX,
+    default_highlight_background, error_text, to_color, TextStyles, DEFAULT_HIGHLIGHT_HEX,
 };
 use kanban_core::HexColor;
 use ratatui::{
@@ -21,11 +20,12 @@ fn background_highlight_line(
     highlight_bg: Color,
     preview_bg: Color,
     value_style: Style,
+    text_styles: TextStyles,
 ) -> Line<'static> {
     let label_style = if selected {
-        label_text().bg(highlight_bg)
+        text_styles.secondary.bg(highlight_bg)
     } else {
-        label_text()
+        text_styles.secondary
     };
     let mut line = Line::from(vec![
         Span::styled(format!("{BACKGROUND_HIGHLIGHT_LABEL}: "), label_style),
@@ -34,7 +34,7 @@ fn background_highlight_line(
     line.spans.push(Span::raw(" "));
     line.spans.push(Span::styled(
         HIGHLIGHT_PREVIEW_SAMPLE,
-        normal_text().bg(preview_bg),
+        text_styles.normal.bg(preview_bg),
     ));
     line
 }
@@ -66,7 +66,8 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
     let config_focused = app.focus.settings_focus == SettingsFocus::Configuration;
     let config_section = FieldSectionConfig::new(" Configuration ")
         .with_focus_indicator(" Configuration [1] ")
-        .focused(config_focused);
+        .focused(config_focused)
+        .with_accent(app.accent_styles());
     let config_block = config_section.block();
     let config_block_inner = config_block.inner(area);
     let is_config_selected =
@@ -84,7 +85,7 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
         };
         let is_valid_or_empty = typed.is_empty() || parsed.is_some();
         let value_style = if is_valid_or_empty {
-            normal_text().bg(highlight_bg)
+            app.text_styles().normal.bg(highlight_bg)
         } else {
             error_text().bg(highlight_bg)
         };
@@ -104,6 +105,7 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
             highlight_bg,
             preview_bg,
             value_style,
+            app.text_styles(),
         )
     } else {
         let value = app
@@ -112,9 +114,9 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
             .map(|c| c.to_string())
             .unwrap_or_else(|| format!("default ({DEFAULT_HIGHLIGHT_HEX})"));
         let value_style = if highlight_row_selected {
-            normal_text().bg(highlight_bg)
+            app.text_styles().normal.bg(highlight_bg)
         } else {
-            normal_text()
+            app.text_styles().normal
         };
         background_highlight_line(
             value,
@@ -122,6 +124,7 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
             highlight_bg,
             highlight_bg,
             value_style,
+            app.text_styles(),
         )
     };
     let mut config_lines = vec![
@@ -130,30 +133,35 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
             app.app_config.effective_configuration_format(),
             is_config_selected(0),
             highlight_bg,
+            app.text_styles(),
         ),
         metadata_line_selectable(
             "Configuration Location",
             config_location,
             is_config_selected(1),
             highlight_bg,
+            app.text_styles(),
         ),
         metadata_line_selectable(
             "Default Card Prefix",
             app.app_config.effective_default_card_prefix(),
             is_config_selected(2),
             highlight_bg,
+            app.text_styles(),
         ),
         metadata_line_selectable(
             "Default Sprint Prefix",
             app.app_config.effective_default_sprint_prefix(),
             is_config_selected(3),
             highlight_bg,
+            app.text_styles(),
         ),
         metadata_line_selectable(
             "Editing Format",
             app.app_config.effective_editing_format(),
             is_config_selected(4),
             highlight_bg,
+            app.text_styles(),
         ),
         background_highlight_row,
     ];
@@ -168,11 +176,13 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
                     "Storage Backend",
                     &app.config_storage_backend,
                     Style::default().fg(Color::DarkGray),
+                    app.text_styles(),
                 ));
                 config_lines.push(metadata_line_styled(
                     "Storage Location",
                     &app.config_storage_location,
                     Style::default().fg(Color::DarkGray),
+                    app.text_styles(),
                 ));
             }
             config_lines.push(metadata_line_selectable(
@@ -180,12 +190,14 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
                 app.app_config.effective_storage_backend(),
                 is_config_selected(8),
                 highlight_bg,
+                app.text_styles(),
             ));
             config_lines.push(metadata_line_selectable(
                 "Active Storage Location",
                 &active_storage_location,
                 is_config_selected(9),
                 highlight_bg,
+                app.text_styles(),
             ));
         } else if app.cli_file_provided {
             config_lines.push(metadata_line_selectable(
@@ -193,12 +205,14 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
                 app.app_config.effective_storage_backend(),
                 is_config_selected(6),
                 highlight_bg,
+                app.text_styles(),
             ));
             config_lines.push(metadata_line_selectable(
                 "Active Storage Location",
                 &active_storage_location,
                 is_config_selected(7),
                 highlight_bg,
+                app.text_styles(),
             ));
         } else {
             config_lines.push(metadata_line_selectable(
@@ -206,12 +220,14 @@ fn render_settings_configuration(app: &App, frame: &mut Frame, area: Rect, confi
                 app.app_config.effective_storage_backend(),
                 is_config_selected(6),
                 highlight_bg,
+                app.text_styles(),
             ));
             config_lines.push(metadata_line_selectable(
                 "Storage Location",
                 &active_storage_location,
                 is_config_selected(7),
                 highlight_bg,
+                app.text_styles(),
             ));
         }
     }
@@ -233,7 +249,8 @@ fn render_settings_config_file(app: &App, frame: &mut Frame, area: Rect, config_
     let config_file_focused = app.focus.settings_focus == SettingsFocus::ConfigFile;
     let config_file_section = FieldSectionConfig::new(" Config File ")
         .with_focus_indicator(" Config File [2] ")
-        .focused(config_file_focused);
+        .focused(config_file_focused)
+        .with_accent(app.accent_styles());
     let config_file_block = config_file_section.block();
     let is_cf_selected =
         |i: usize| config_file_focused && app.selection.settings_config_file.is_selected(i);
@@ -253,13 +270,21 @@ fn render_settings_config_file(app: &App, frame: &mut Frame, area: Rect, config_
             &config_path_display,
             is_cf_selected(0),
             highlight_bg,
+            app.text_styles(),
         ),
-        metadata_line_selectable("Status", status, is_cf_selected(1), highlight_bg),
+        metadata_line_selectable(
+            "Status",
+            status,
+            is_cf_selected(1),
+            highlight_bg,
+            app.text_styles(),
+        ),
         metadata_line_selectable(
             "Configuration Format",
             config_format,
             is_cf_selected(2),
             highlight_bg,
+            app.text_styles(),
         ),
     ];
     let config_file_paragraph = Paragraph::new(config_file_lines).block(config_file_block);
@@ -273,7 +298,8 @@ fn render_settings_storage(app: &App, frame: &mut Frame, area: Rect) {
     let storage_focused = app.focus.settings_focus == SettingsFocus::Storage;
     let storage_section = FieldSectionConfig::new(" Storage ")
         .with_focus_indicator(" Storage [3] ")
-        .focused(storage_focused);
+        .focused(storage_focused)
+        .with_accent(app.accent_styles());
     let storage_block = storage_section.block();
     let is_storage_selected =
         |i: usize| storage_focused && app.selection.settings_storage.is_selected(i);
@@ -297,13 +323,26 @@ fn render_settings_storage(app: &App, frame: &mut Frame, area: Rect) {
         Style::default().fg(Color::White)
     };
     let storage_lines = vec![
-        metadata_line_selectable("File", file_path, is_storage_selected(0), highlight_bg),
-        metadata_line_selectable("Backend", backend, is_storage_selected(1), highlight_bg),
+        metadata_line_selectable(
+            "File",
+            file_path,
+            is_storage_selected(0),
+            highlight_bg,
+            app.text_styles(),
+        ),
+        metadata_line_selectable(
+            "Backend",
+            backend,
+            is_storage_selected(1),
+            highlight_bg,
+            app.text_styles(),
+        ),
         metadata_line_selectable(
             "Instance ID",
             &instance_id,
             is_storage_selected(2),
             highlight_bg,
+            app.text_styles(),
         ),
         Line::from(""),
         Line::from(vec![

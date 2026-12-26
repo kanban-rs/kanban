@@ -21,7 +21,7 @@ pub fn render_filter_options_popup(app: &App, frame: &mut Frame) {
     let block = Block::default()
         .title("Filter Options")
         .borders(Borders::ALL)
-        .border_style(focused_border());
+        .border_style(app.accent_styles().focused);
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -38,8 +38,16 @@ pub fn render_filter_options_popup(app: &App, frame: &mut Frame) {
 
     if let Some(ref dialog_state) = app.filter.dialog_state {
         render_filter_sprints_section(app, frame, chunks[0], dialog_state);
-        render_filter_date_range_section(frame, chunks[1], dialog_state.section_index);
-        render_filter_labels_section(frame, chunks[2], dialog_state);
+        let text_styles = app.text_styles();
+        let accent = app.accent_styles();
+        render_filter_date_range_section(
+            frame,
+            chunks[1],
+            dialog_state.section_index,
+            text_styles,
+            accent,
+        );
+        render_filter_labels_section(frame, chunks[2], dialog_state, text_styles, accent);
     }
 }
 
@@ -56,7 +64,7 @@ fn render_filter_sprints_section(
         if section_index == 0 {
             bold_highlight()
         } else {
-            normal_text()
+            app.text_styles().normal
         },
     ))];
 
@@ -74,15 +82,18 @@ fn render_filter_sprints_section(
             } else {
                 "[ ]"
             },
-            normal_text(),
+            app.text_styles().normal,
         ),
         Span::raw(" "),
-        Span::styled("Show cards with unassigned sprints", normal_text()),
+        Span::styled(
+            "Show cards with unassigned sprints",
+            app.text_styles().normal,
+        ),
     ]));
 
     sprint_lines.push(Line::from(Span::styled(
         "─────────────────────────",
-        label_text(),
+        app.text_styles().secondary,
     )));
 
     if let Some(board) = app.active_board() {
@@ -94,7 +105,7 @@ fn render_filter_sprints_section(
                 if ordered.is_empty() {
                     sprint_lines.push(Line::from(Span::styled(
                         "  (no sprints available)",
-                        label_text(),
+                        app.text_styles().secondary,
                     )));
                 } else {
                     for (idx, sprint) in ordered.iter().enumerate() {
@@ -111,9 +122,15 @@ fn render_filter_sprints_section(
 
                         sprint_lines.push(Line::from(vec![
                             Span::raw(cursor),
-                            Span::styled(if is_selected { "[✓]" } else { "[ ]" }, normal_text()),
+                            Span::styled(
+                                if is_selected { "[✓]" } else { "[ ]" },
+                                app.text_styles().normal,
+                            ),
                             Span::raw(" "),
-                            Span::styled(sprint.formatted_name(board, None), normal_text()),
+                            Span::styled(
+                                sprint.formatted_name(board, None),
+                                app.text_styles().normal,
+                            ),
                         ]));
                     }
                 }
@@ -121,6 +138,7 @@ fn render_filter_sprints_section(
             _ => sprint_lines.extend(load_state_body(
                 "Sprints",
                 &board_sprints_view.as_ref().map(Vec::as_slice),
+                app.text_styles(),
             )),
         }
     }
@@ -142,7 +160,7 @@ fn render_filter_sprints_section(
             Block::default()
                 .borders(Borders::ALL)
                 .border_style(if section_index == 0 {
-                    focused_border()
+                    app.accent_styles().focused
                 } else {
                     Style::default()
                 }),
@@ -155,6 +173,8 @@ fn render_filter_date_range_section(
     frame: &mut Frame,
     area: ratatui::layout::Rect,
     section_index: usize,
+    text_styles: crate::theme::TextStyles,
+    accent: crate::theme::AccentStyles,
 ) {
     let date_lines = vec![
         Line::from(Span::styled(
@@ -162,19 +182,19 @@ fn render_filter_date_range_section(
             if section_index == 1 {
                 bold_highlight()
             } else {
-                label_text()
+                text_styles.secondary
             },
         )),
         Line::from(Span::styled(
             "  Filter by last updated or created date",
-            label_text(),
+            text_styles.secondary,
         )),
     ];
 
     let section =
         Paragraph::new(date_lines).block(Block::default().borders(Borders::ALL).border_style(
             if section_index == 1 {
-                focused_border()
+                accent.focused
             } else {
                 Style::default()
             },
@@ -186,6 +206,8 @@ fn render_filter_labels_section(
     frame: &mut Frame,
     area: ratatui::layout::Rect,
     dialog_state: &FilterDialogState,
+    text_styles: crate::theme::TextStyles,
+    accent: crate::theme::AccentStyles,
 ) {
     let section_index = dialog_state.section_index;
 
@@ -194,14 +216,14 @@ fn render_filter_labels_section(
         if section_index == 2 {
             bold_highlight()
         } else {
-            normal_text()
+            text_styles.normal
         },
     ))];
 
     if dialog_state.all_labels.is_empty() {
         lines.push(Line::from(Span::styled(
             "  (no labels in registry)",
-            label_text(),
+            text_styles.secondary,
         )));
     } else {
         for (idx, label) in dialog_state.all_labels.iter().enumerate() {
@@ -213,9 +235,9 @@ fn render_filter_labels_section(
             };
             lines.push(Line::from(vec![
                 Span::raw(cursor),
-                Span::styled(if selected { "[✓]" } else { "[ ]" }, normal_text()),
+                Span::styled(if selected { "[✓]" } else { "[ ]" }, text_styles.normal),
                 Span::raw(" "),
-                Span::styled(label.name.as_str(), normal_text()),
+                Span::styled(label.name.as_str(), text_styles.normal),
             ]));
         }
     }
@@ -239,7 +261,7 @@ fn render_filter_labels_section(
             Block::default()
                 .borders(Borders::ALL)
                 .border_style(if section_index == 2 {
-                    focused_border()
+                    accent.focused
                 } else {
                     Style::default()
                 }),

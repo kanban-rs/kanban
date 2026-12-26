@@ -18,7 +18,13 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
 
     match dialog.step {
         ExportStep::SelectBoards => {
-            let inner = render_popup_with_block(frame, "Select Boards to Export", 60, 60);
+            let inner = render_popup_with_block(
+                frame,
+                "Select Boards to Export",
+                60,
+                60,
+                app.accent_styles(),
+            );
 
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
@@ -64,7 +70,8 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
             frame.render_widget(hint, chunks[1]);
         }
         ExportStep::ExportOptions => {
-            let inner = render_popup_with_block(frame, "Export Options", 60, 30);
+            let inner =
+                render_popup_with_block(frame, "Export Options", 60, 30, app.accent_styles());
 
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
@@ -142,7 +149,7 @@ pub(crate) fn render_delete_board_confirm_popup(app: &App, frame: &mut Frame) {
         ),
         _ => "This project is empty.\nArchive it?".to_string(),
     };
-    super::render_confirm_popup(frame, "Archive Project", body);
+    super::render_confirm_popup(frame, "Archive Project", body, app.text_styles());
 }
 
 pub(crate) fn render_delete_permanent_board_confirm_popup(app: &App, frame: &mut Frame) {
@@ -155,7 +162,7 @@ pub(crate) fn render_delete_permanent_board_confirm_popup(app: &App, frame: &mut
         ),
         _ => "This project is empty.\nPermanently delete it?".to_string(),
     };
-    super::render_confirm_popup(frame, "Permanently Delete Project", body);
+    super::render_confirm_popup(frame, "Permanently Delete Project", body, app.text_styles());
 }
 
 pub(crate) fn render_create_board_popup(app: &App, frame: &mut Frame) {
@@ -165,6 +172,7 @@ pub(crate) fn render_create_board_popup(app: &App, frame: &mut Frame) {
         "Project Name:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -175,6 +183,7 @@ pub(crate) fn render_rename_board_popup(app: &App, frame: &mut Frame) {
         "New Project Name:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -185,6 +194,7 @@ pub(crate) fn render_export_board_popup(app: &App, frame: &mut Frame) {
         "Filename:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -195,11 +205,12 @@ pub(crate) fn render_export_all_popup(app: &App, frame: &mut Frame) {
         "Filename:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
 pub(crate) fn render_import_board_popup(app: &App, frame: &mut Frame) {
-    let inner = render_popup_with_block(frame, "Import Projects", 60, 50);
+    let inner = render_popup_with_block(frame, "Import Projects", 60, 50, app.accent_styles());
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -211,14 +222,14 @@ pub(crate) fn render_import_board_popup(app: &App, frame: &mut Frame) {
     frame.render_widget(label, chunks[0]);
 
     if app.dialog_input.import_files.is_empty() {
-        let empty_msg =
-            Paragraph::new("No JSON files found in current directory").style(label_text());
+        let empty_msg = Paragraph::new("No JSON files found in current directory")
+            .style(app.text_styles().secondary);
         frame.render_widget(empty_msg, chunks[1]);
     } else {
         let highlight_bg = app.highlight_bg();
         let mut lines = vec![];
         for (idx, filename) in app.dialog_input.import_files.iter().enumerate() {
-            let config = ListItemConfig::new(highlight_bg)
+            let config = ListItemConfig::new(highlight_bg, app.text_styles())
                 .selected(app.dialog_input.import_selection.get() == Some(idx))
                 .focused(true);
             lines.push(styled_list_item(filename, &config));
@@ -235,6 +246,7 @@ pub(crate) fn render_set_branch_prefix_popup(app: &App, frame: &mut Frame) {
         "Branch Prefix:",
         app.input.as_str(),
         app.input.cursor_byte_offset(),
+        app.text_styles(),
     );
 }
 
@@ -277,21 +289,21 @@ pub(crate) fn render_choose_storage_file_popup(app: &App, frame: &mut Frame) {
         ])
         .split(inner);
 
-    let bold_normal = normal_text().add_modifier(Modifier::BOLD);
+    let bold_normal = app.text_styles().normal.add_modifier(Modifier::BOLD);
 
     let description = vec![
         Line::from(Span::styled(
             "Enter a filename to create a board file, or press Escape",
-            normal_text(),
+            app.text_styles().normal,
         )),
         Line::from(Span::styled(
             "to continue without one - you can export it at",
-            normal_text(),
+            app.text_styles().normal,
         )),
         Line::from(vec![
-            Span::styled("any time with '", normal_text()),
+            Span::styled("any time with '", app.text_styles().normal),
             Span::styled("x", bold_normal),
-            Span::styled("'.", normal_text()),
+            Span::styled("'.", app.text_styles().normal),
         ]),
     ];
     frame.render_widget(Paragraph::new(description), chunks[0]);
@@ -299,9 +311,18 @@ pub(crate) fn render_choose_storage_file_popup(app: &App, frame: &mut Frame) {
     let label = Paragraph::new("Filename:").style(highlight_text());
     frame.render_widget(label, chunks[2]);
 
-    let input = Paragraph::new(app.input.as_str())
-        .style(normal_text())
-        .block(Block::default().borders(Borders::ALL));
+    // Span-level styling + pinned built-in border: a Paragraph widget style
+    // would leak onto the border cells, and configured text colors must not
+    // reach chrome.
+    let input = Paragraph::new(ratatui::text::Line::from(ratatui::text::Span::styled(
+        app.input.as_str(),
+        app.text_styles().normal,
+    )))
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(crate::theme::default_text_styles().normal),
+    );
     frame.render_widget(input, chunks[3]);
 
     let cursor_x = chunks[3].x + app.input.cursor_byte_offset() as u16 + 1;
@@ -310,8 +331,8 @@ pub(crate) fn render_choose_storage_file_popup(app: &App, frame: &mut Frame) {
 
     let resolved = display_dialog_path(app.input.as_str());
     let preview = Paragraph::new(Line::from(vec![
-        Span::styled("Will be saved at: ", label_text()),
-        Span::styled(resolved, normal_text()),
+        Span::styled("Will be saved at: ", app.text_styles().secondary),
+        Span::styled(resolved, app.text_styles().normal),
     ]))
     .wrap(ratatui::widgets::Wrap { trim: false });
     frame.render_widget(preview, chunks[4]);
@@ -322,24 +343,26 @@ pub(crate) fn render_choose_storage_file_popup(app: &App, frame: &mut Frame) {
             app.choose_storage_backend,
             StorageBackendChoice::Json,
             "JSON",
+            app.text_styles(),
         ),
-        Span::styled("   ", normal_text()),
+        Span::styled("   ", app.text_styles().normal),
         radio_marker(
             app.choose_storage_backend,
             StorageBackendChoice::Sqlite,
             "SQLite",
+            app.text_styles(),
         ),
-        Span::styled("    (", normal_text()),
+        Span::styled("    (", app.text_styles().normal),
         Span::styled("Tab", bold_normal),
-        Span::styled(" to toggle)", normal_text()),
+        Span::styled(" to toggle)", app.text_styles().normal),
     ]);
     frame.render_widget(Paragraph::new(radio), chunks[6]);
 
     let hint = Line::from(vec![
         Span::styled("Enter", bold_normal),
-        Span::styled(" — create file   ", normal_text()),
+        Span::styled(" — create file   ", app.text_styles().normal),
         Span::styled("Esc", bold_normal),
-        Span::styled(" — continue in memory", normal_text()),
+        Span::styled(" — continue in memory", app.text_styles().normal),
     ]);
     frame.render_widget(Paragraph::new(hint), chunks[8]);
 }
@@ -348,12 +371,13 @@ fn radio_marker(
     selected: crate::app::StorageBackendChoice,
     choice: crate::app::StorageBackendChoice,
     label: &str,
+    text_styles: crate::theme::TextStyles,
 ) -> Span<'static> {
     let marker = if selected == choice { "(*)" } else { "( )" };
     let style = if selected == choice {
         highlight_text()
     } else {
-        normal_text()
+        text_styles.normal
     };
     Span::styled(format!("{} {}", marker, label), style)
 }

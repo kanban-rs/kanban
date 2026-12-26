@@ -1,4 +1,4 @@
-use crate::theme::{focused_border, unfocused_border};
+use crate::theme::{default_accent_styles, AccentStyles};
 use ratatui::{
     layout::Rect,
     style::Style,
@@ -12,6 +12,7 @@ pub struct PanelConfig<'a> {
     pub focused_title: Line<'a>,
     pub is_focused: bool,
     pub custom_border_style: Option<Style>,
+    accent: AccentStyles,
 }
 
 impl<'a> PanelConfig<'a> {
@@ -22,7 +23,16 @@ impl<'a> PanelConfig<'a> {
             title,
             is_focused: false,
             custom_border_style: None,
+            accent: default_accent_styles(),
         }
+    }
+
+    /// Sets the accent styles used for the focused/unfocused border. Defaults
+    /// to [`default_accent_styles`]; render boundaries with an `&App` in scope
+    /// pass `app.accent_styles()` so configured colors apply.
+    pub fn with_accent(mut self, accent: AccentStyles) -> Self {
+        self.accent = accent;
+        self
     }
 
     pub fn with_focus_indicator(mut self, focused_title: impl Into<Line<'a>>) -> Self {
@@ -44,9 +54,9 @@ impl<'a> PanelConfig<'a> {
         if let Some(style) = self.custom_border_style {
             style
         } else if self.is_focused {
-            focused_border()
+            self.accent.focused
         } else {
-            unfocused_border()
+            self.accent.unfocused
         }
     }
 

@@ -73,6 +73,12 @@ impl KeybindingProvider for SettingsViewProvider {
             KeybindingAction::ExportBoards,
         ));
         bindings.push(Keybinding::new(
+            "r",
+            "reset colors",
+            "Reset all colors to their built-in defaults",
+            KeybindingAction::ResetColors,
+        ));
+        bindings.push(Keybinding::new(
             "q/Esc",
             "back",
             "Back to normal view",

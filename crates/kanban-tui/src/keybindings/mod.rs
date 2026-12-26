@@ -72,6 +72,7 @@ pub enum KeybindingAction {
     Redo,
     OpenSettings,
     ExportBoards,
+    ResetColors,
     CopyBranchName,
     CopyGitCheckoutCommand,
     ConfirmPrefixCollision,
