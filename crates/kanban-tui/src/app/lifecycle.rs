@@ -101,6 +101,11 @@ impl App {
         for (key, e) in app_config.invalid_color_values() {
             tracing::warn!("Ignoring {key} in the config file: {e}");
         }
+        if let Some(value) = app_config.invalid_theme_value() {
+            tracing::warn!(
+                "Ignoring theme '{value}' in the config file: must be dark, light, or system"
+            );
+        }
         let app = Self {
             store_manager,
             should_quit: false,

@@ -436,6 +436,10 @@ pub struct AppConfigDto {
     pub storage_backend: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_location: Option<String>,
+    /// `dark`, `light`, or `system`; absent or `system` means defer to the
+    /// platform/terminal providers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
 }
 
 impl AppConfigDto {
@@ -479,6 +483,7 @@ impl AppConfigDto {
                     .map(|c| c.to_string())
                     .unwrap_or_else(|| DEFAULT_ACCENT_HEX.to_string()),
             ),
+            theme: Some(entity.theme_preference().as_str().to_string()),
             default_card_prefix: Some(entity.effective_default_card_prefix().to_string()),
             default_sprint_prefix: Some(entity.effective_default_sprint_prefix().to_string()),
             storage_backend,
@@ -495,6 +500,7 @@ impl AppConfigDto {
         validate_text_color("primary_text_color", self.primary_text_color.as_deref())?;
         validate_text_color("secondary_text_color", self.secondary_text_color.as_deref())?;
         validate_text_color("accent_color", self.accent_color.as_deref())?;
+        validate_theme(self.theme.as_deref())?;
         self.apply_to(entity);
         validate(entity)?;
         Ok(())
@@ -522,6 +528,7 @@ impl Editable<AppConfig> for AppConfigDto {
         entity.secondary_text_color =
             normalize_text_color(self.secondary_text_color, DEFAULT_SECONDARY_TEXT_HEX);
         entity.accent_color = normalize_text_color(self.accent_color, DEFAULT_ACCENT_HEX);
+        entity.theme = normalize_theme(self.theme);
         entity.default_card_prefix = self.default_card_prefix;
         entity.default_sprint_prefix = self.default_sprint_prefix;
         if let Some(backend) = self.storage_backend {
@@ -544,6 +551,25 @@ impl Editable<AppConfig> for AppConfigDto {
         }
 
         strip_defaults(entity);
+    }
+}
+
+fn validate_theme(raw: Option<&str>) -> CoreResult<()> {
+    match raw {
+        None | Some("") => Ok(()),
+        Some(value) if kanban_core::ThemePreference::parse(value).is_some() => Ok(()),
+        Some(value) => Err(kanban_core::CoreError::Validation(format!(
+            "Invalid theme '{}': must be dark, light, or system, or empty for the default",
+            value
+        ))),
+    }
+}
+
+fn normalize_theme(raw: Option<String>) -> Option<String> {
+    let parsed = kanban_core::ThemePreference::parse(raw.as_deref()?)?;
+    match parsed {
+        kanban_core::ThemePreference::System => None,
+        other => Some(other.as_str().to_string()),
     }
 }
 
@@ -865,6 +891,7 @@ mod tests {
             configuration_format: Some("toml".into()),
             configuration_location: Some("/tmp/test.toml".into()),
             storage_location: None,
+            theme: None,
         };
         let serialized = toml::to_string(&dto).unwrap();
         assert!(serialized.contains("default_card_prefix"));
@@ -896,6 +923,7 @@ mod tests {
             configuration_format: Some("json".into()),
             configuration_location: Some("/home/user/.config/kanban/config.toml".into()),
             storage_location: None,
+            theme: None,
         };
         dto.apply_to(&mut config);
 
@@ -1012,6 +1040,7 @@ mod tests {
             configuration_format: Some("toml".into()),
             configuration_location: Some("/home/user/.config/kanban/config.toml".into()),
             storage_location: None,
+            theme: None,
         };
         dto.apply_to(&mut config);
 
@@ -1178,6 +1207,7 @@ mod tests {
             configuration_format: Some("toml".into()),
             configuration_location: config_path().map(|p| p.display().to_string()),
             storage_location: None,
+            theme: None,
         };
         let mut config = AppConfig::default();
         dto.apply_to(&mut config);
@@ -1223,6 +1253,7 @@ mod tests {
             configuration_format: Some("toml".into()),
             configuration_location: Some("/tmp/test.toml".into()),
             storage_location: None,
+            theme: None,
         };
         let mut config = AppConfig::default();
         let err = dto.validate_and_apply(&mut config).unwrap_err();
@@ -1244,6 +1275,7 @@ mod tests {
             editing_format: Some("json".into()),
             storage_backend: Some("json".into()),
             storage_location: Some("boards.json".into()),
+            theme: None,
         };
         let serialized = serde_json::to_string_pretty(&dto).unwrap();
         let keys: Vec<&str> = serialized
@@ -1610,6 +1642,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         dto.apply_to(&mut config);
         assert_eq!(config.primary_text_color.as_deref(), Some("#D8DEE9"));
@@ -1636,6 +1669,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         dto.apply_to(&mut config);
         assert_eq!(
@@ -1664,6 +1698,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         let err = dto.validate_and_apply(&mut config).unwrap_err();
         assert!(err.to_string().contains("primary_text_color"));
@@ -1687,6 +1722,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         let err = dto.validate_and_apply(&mut config).unwrap_err();
         assert!(err.to_string().contains("secondary_text_color"));
@@ -1715,6 +1751,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         dto.validate_and_apply(&mut config).unwrap();
         assert_eq!(config.primary_text_color, None);
@@ -1737,6 +1774,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         dto.validate_and_apply(&mut config).unwrap();
         assert_eq!(config.primary_text_color.as_deref(), Some("#D8DEE9"));
@@ -1806,6 +1844,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         dto.apply_to(&mut config);
         assert_eq!(config.focused_accent_color.as_deref(), Some("#FF0000"));
@@ -1832,6 +1871,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         dto.apply_to(&mut config);
         assert_eq!(
@@ -1860,6 +1900,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         let err = dto.validate_and_apply(&mut config).unwrap_err();
         assert!(err.to_string().contains("focused_accent_color"));
@@ -1883,6 +1924,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         let err = dto.validate_and_apply(&mut config).unwrap_err();
         assert!(err.to_string().contains("accent_color"));
@@ -1905,6 +1947,7 @@ mod tests {
             configuration_format: None,
             configuration_location: None,
             storage_location: None,
+            theme: None,
         };
         dto.validate_and_apply(&mut config).unwrap();
         assert_eq!(config.focused_accent_color.as_deref(), Some("#FF0000"));
