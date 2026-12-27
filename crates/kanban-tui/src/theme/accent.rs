@@ -1,4 +1,4 @@
-use super::colors::{FOCUSED_BORDER, UNFOCUSED_BORDER};
+use super::{ColorOverrides, Theme, ThemeToken};
 use kanban_core::AppConfig;
 use ratatui::style::Style;
 
@@ -35,15 +35,10 @@ pub fn default_accent_styles() -> AccentStyles {
 /// (`FOCUSED_BORDER` / `UNFOCUSED_BORDER`), exactly like
 /// [`super::text_styles`] and [`super::highlight_background`].
 pub fn accent_styles(config: &AppConfig) -> AccentStyles {
+    let theme = Theme::dark().with_overrides(ColorOverrides::from_config(config));
     AccentStyles {
-        focused: Style::default().fg(config
-            .focused_accent_color()
-            .map(super::to_color)
-            .unwrap_or(FOCUSED_BORDER)),
-        unfocused: Style::default().fg(config
-            .accent_color()
-            .map(super::to_color)
-            .unwrap_or(UNFOCUSED_BORDER)),
+        focused: theme.style(ThemeToken::FocusedBorder),
+        unfocused: theme.style(ThemeToken::UnfocusedBorder),
     }
 }
 

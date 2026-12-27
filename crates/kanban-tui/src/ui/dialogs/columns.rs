@@ -3,12 +3,13 @@ use crate::components::*;
 use crate::theme::*;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Style},
+    style::Style,
     widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
     Frame,
 };
 
 pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
+    let theme = app.theme();
     let statuses = kanban_view::selection_dialog::DEFAULT_STATUS_POPUP_ORDER;
     let dialog_height = (1 + 3 + 1 + statuses.len() + 2 + 6) as u16;
     let area = centered_rect_abs(60, dialog_height, frame.area());
@@ -17,7 +18,7 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
     let block = Block::default()
         .title("Create New Column")
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -33,10 +34,10 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
         .split(inner);
 
     let name_focused = app.dialog_input.create_column_focus_is_name();
-    let unfocused_border = Style::default().fg(Color::DarkGray);
+    let unfocused_border = theme.style(ThemeToken::DialogUnfocusedBorder);
 
     frame.render_widget(
-        Paragraph::new("Column Name:").style(Style::default().fg(Color::Yellow)),
+        Paragraph::new("Column Name:").style(theme.style(ThemeToken::HighlightText)),
         chunks[0],
     );
 
@@ -60,7 +61,7 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
 
     frame.render_widget(
         Paragraph::new("Default Status (Tab to switch, j/k to select):")
-            .style(Style::default().fg(Color::Yellow)),
+            .style(theme.style(ThemeToken::HighlightText)),
         chunks[2],
     );
 

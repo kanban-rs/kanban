@@ -58,6 +58,14 @@ impl App {
         crate::theme::accent_styles(&self.app_config)
     }
 
+    /// The active [`crate::theme::Theme`] for the current frame: the dark
+    /// palette with the five config keys applied as overrides. Renderers read
+    /// tokens off this; they never pick raw colors.
+    pub fn theme(&self) -> crate::theme::Theme {
+        crate::theme::Theme::dark()
+            .with_overrides(crate::theme::ColorOverrides::from_config(&self.app_config))
+    }
+
     #[doc(hidden)]
     pub fn test_default() -> Self {
         // Leaving configuration_location unset here would make

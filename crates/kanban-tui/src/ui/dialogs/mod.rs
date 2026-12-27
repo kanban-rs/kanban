@@ -9,9 +9,10 @@ pub(super) use columns::*;
 pub(super) use sprints::*;
 
 use crate::components::*;
+use crate::theme::{Theme, ThemeToken};
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Style},
+    style::Style,
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
 };
@@ -27,10 +28,11 @@ pub(crate) fn render_confirm_popup(
 ) {
     let area = centered_rect(60, 40, frame.area());
     frame.render_widget(Clear, area);
+    let theme = Theme::dark();
     let block = Block::default()
         .title(title.to_string())
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme.color(ThemeToken::PopupBg)));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let chunks = Layout::default()
@@ -39,7 +41,7 @@ pub(crate) fn render_confirm_popup(
         .constraints([Constraint::Min(0), Constraint::Length(1)])
         .split(inner);
     frame.render_widget(
-        Paragraph::new(body).style(Style::default().fg(Color::Yellow)),
+        Paragraph::new(body).style(theme.style(ThemeToken::HighlightText)),
         chunks[0],
     );
     frame.render_widget(
