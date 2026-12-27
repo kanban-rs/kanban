@@ -18,6 +18,41 @@ pub fn validate_prefix_format(prefix: &str) -> bool {
         .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
 }
 
+/// The user's explicit theme preference from the `theme` config key.
+/// `System` (the default) defers to the platform/terminal providers; `Dark`
+/// and `Light` pin the palette regardless of detection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ThemePreference {
+    #[default]
+    System,
+    Dark,
+    Light,
+}
+
+impl ThemePreference {
+    /// Parses a raw config value. Accepts `dark`, `light`, `system`
+    /// case-insensitively with surrounding whitespace trimmed; anything else
+    /// is `None` (treated as unset and reported as invalid).
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "dark" => Some(Self::Dark),
+            "light" => Some(Self::Light),
+            "system" => Some(Self::System),
+            _ => None,
+        }
+    }
+
+    /// Canonical lowercase string for this preference, matching the values
+    /// [`ThemePreference::parse`] accepts.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ThemePreference::System => "system",
+            ThemePreference::Dark => "dark",
+            ThemePreference::Light => "light",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -62,6 +97,8 @@ pub struct AppConfig {
     pub focused_accent_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accent_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
 }
 
 impl AppConfig {
@@ -147,6 +184,26 @@ impl AppConfig {
         self.secondary_text_color = None;
         self.focused_accent_color = None;
         self.accent_color = None;
+    }
+
+    /// The parsed `theme` preference. Unset or invalid values resolve to
+    /// [`ThemePreference::System`] so detection still runs; invalid values are
+    /// additionally reported by [`invalid_theme_value`](Self::invalid_theme_value).
+    pub fn theme_preference(&self) -> ThemePreference {
+        self.theme
+            .as_deref()
+            .and_then(ThemePreference::parse)
+            .unwrap_or_default()
+    }
+
+    /// The raw `theme` value when it is present, non-empty, and not a valid
+    /// `dark`/`light`/`system`, for the startup warning. `None` when unset,
+    /// empty, or valid.
+    pub fn invalid_theme_value(&self) -> Option<&str> {
+        self.theme
+            .as_deref()
+            .map(str::trim)
+            .filter(|raw| !raw.is_empty() && ThemePreference::parse(raw).is_none())
     }
 
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
@@ -930,5 +987,61 @@ mod tests {
         assert!(serialized.contains("0.0.0.0:5175"));
         let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
         assert_eq!(deserialized.server_addr, Some("0.0.0.0:5175".into()));
+    }
+
+    #[test]
+    fn test_theme_preference_parses_dark_light_and_system() {
+        let cfg = |v: &str| AppConfig {
+            theme: Some(v.into()),
+            ..Default::default()
+        };
+        assert_eq!(cfg("dark").theme_preference(), ThemePreference::Dark);
+        assert_eq!(cfg("light").theme_preference(), ThemePreference::Light);
+        assert_eq!(cfg("system").theme_preference(), ThemePreference::System);
+    }
+
+    #[test]
+    fn test_theme_preference_is_case_insensitive_and_trims_whitespace() {
+        let cfg = |v: &str| AppConfig {
+            theme: Some(v.into()),
+            ..Default::default()
+        };
+        assert_eq!(cfg("  DARK  ").theme_preference(), ThemePreference::Dark);
+        assert_eq!(cfg("Light").theme_preference(), ThemePreference::Light);
+    }
+
+    #[test]
+    fn test_theme_preference_defaults_to_system_when_unset_or_invalid() {
+        assert_eq!(
+            AppConfig::default().theme_preference(),
+            ThemePreference::System
+        );
+        let invalid = AppConfig {
+            theme: Some("chartreuse".into()),
+            ..Default::default()
+        };
+        assert_eq!(invalid.theme_preference(), ThemePreference::System);
+        assert_eq!(invalid.invalid_theme_value(), Some("chartreuse"));
+        assert_eq!(AppConfig::default().invalid_theme_value(), None);
+        assert_eq!(
+            AppConfig {
+                theme: Some("dark".into()),
+                ..Default::default()
+            }
+            .invalid_theme_value(),
+            None
+        );
+    }
+
+    #[test]
+    fn test_theme_key_round_trips_through_json() {
+        let config = AppConfig {
+            theme: Some("light".into()),
+            ..Default::default()
+        };
+        let serialized = serde_json::to_string(&config).unwrap();
+        assert!(serialized.contains("\"theme\":\"light\""));
+        let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(deserialized.theme, Some("light".into()));
     }
 }
