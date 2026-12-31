@@ -1070,9 +1070,9 @@ impl App {
         self.set_active_card_or_clear(card_id);
 
         // Set up dialog state
+        self.relationship.open_popup_list(eligible_cards.len());
         self.relationship.card_ids = eligible_cards;
         self.relationship.selected = current_children;
-        self.relationship.selection.set(Some(0));
         self.relationship.search.clear();
     }
 }

@@ -4,36 +4,36 @@ use kanban_tui::App;
 
 #[test]
 fn test_render_manage_parents_popup_renders_without_panic() {
-    let app = App::test_default();
+    let mut app = App::test_default();
     let output = helpers::render_widget_to_string(120, 40, |frame| {
-        kanban_tui::components::render_manage_parents_popup(&app, frame);
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
     });
     assert!(output.contains("Set Parents"));
 }
 
 #[test]
 fn test_render_manage_children_popup_renders_without_panic() {
-    let app = App::test_default();
+    let mut app = App::test_default();
     let output = helpers::render_widget_to_string(120, 40, |frame| {
-        kanban_tui::components::render_manage_children_popup(&app, frame);
+        kanban_tui::components::render_manage_children_popup(&mut app, frame);
     });
     assert!(output.contains("Set Children"));
 }
 
 #[test]
 fn test_render_manage_parents_popup_shows_search_box() {
-    let app = App::test_default();
+    let mut app = App::test_default();
     let output = helpers::render_widget_to_string(120, 40, |frame| {
-        kanban_tui::components::render_manage_parents_popup(&app, frame);
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
     });
     assert!(output.contains("Search"));
 }
 
 #[test]
 fn test_render_manage_parents_popup_shows_no_cards_when_empty() {
-    let app = App::test_default();
+    let mut app = App::test_default();
     let output = helpers::render_widget_to_string(120, 40, |frame| {
-        kanban_tui::components::render_manage_parents_popup(&app, frame);
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
     });
     assert!(output.contains("No eligible"));
 }
@@ -46,7 +46,7 @@ fn test_render_manage_parents_popup_search_active_shows_query() {
     app.relationship.search_active = true;
     app.relationship.search = "test".to_string();
     let output = helpers::render_widget_to_string(120, 40, |frame| {
-        kanban_tui::components::render_manage_parents_popup(&app, frame);
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
     });
     assert!(output.contains("test"));
 }
@@ -112,7 +112,7 @@ fn test_manage_parents_popup_enter_creates_parent_edge() {
     // and select it.
     app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
     app.relationship.card_ids = vec![parent.id];
-    app.relationship.selection.set(Some(0));
+    app.relationship.popup_list.update_item_count(1);
 
     app.handle_manage_parents_popup(KeyCode::Enter);
 
@@ -202,7 +202,7 @@ fn test_manage_parents_popup_cycle_surfaces_error_banner_to_user() {
 
     app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
     app.relationship.card_ids = vec![c.id];
-    app.relationship.selection.set(Some(0));
+    app.relationship.popup_list.update_item_count(1);
 
     // Sanity: no banner before the failed attempt.
     assert!(
@@ -271,13 +271,13 @@ fn test_manage_popup_toggle_shows_linked_card_in_relationship_box() {
 
     app.handle_manage_parents();
     let idx = candidate_index_by_title(&app, "P");
-    app.relationship.selection.set(Some(idx));
+    app.relationship.popup_list.jump_to(idx);
     app.handle_manage_parents_popup(KeyCode::Enter);
     app.handle_manage_parents_popup(KeyCode::Esc);
 
     app.handle_manage_children();
     let idx = candidate_index_by_title(&app, "C");
-    app.relationship.selection.set(Some(idx));
+    app.relationship.popup_list.jump_to(idx);
     app.handle_manage_children_popup(KeyCode::Enter);
     app.handle_manage_children_popup(KeyCode::Esc);
 
@@ -323,7 +323,7 @@ fn test_manage_popup_detach_removes_row_from_relationship_box() {
 
     app.handle_manage_parents();
     let idx = candidate_index_by_title(&app, "P");
-    app.relationship.selection.set(Some(idx));
+    app.relationship.popup_list.jump_to(idx);
     app.handle_manage_parents_popup(KeyCode::Enter);
     app.handle_manage_parents_popup(KeyCode::Esc);
 
@@ -337,7 +337,7 @@ fn test_manage_popup_detach_removes_row_from_relationship_box() {
 
     app.handle_manage_parents();
     let idx = candidate_index_by_title(&app, "P");
-    app.relationship.selection.set(Some(idx));
+    app.relationship.popup_list.jump_to(idx);
     app.handle_manage_parents_popup(KeyCode::Enter);
     app.handle_manage_parents_popup(KeyCode::Esc);
 
@@ -409,7 +409,7 @@ fn test_manage_parents_popup_pages_long_candidate_list_and_keeps_selection_visib
     }
 
     let output = helpers::render_widget_to_string(120, 40, |frame| {
-        kanban_tui::components::render_manage_parents_popup(&app, frame);
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
     });
 
     assert!(
@@ -428,6 +428,254 @@ fn test_manage_parents_popup_pages_long_candidate_list_and_keeps_selection_visib
         output.contains("below"),
         "a scroll indicator must appear when content exists below the viewport; output was:\n{output}"
     );
+}
+
+#[test]
+fn test_manage_parents_popup_toggle_after_search_targets_the_filtered_card() {
+    use crossterm::event::KeyCode;
+    use kanban_domain::{CreateCardOptions, KanbanOperations, Snapshot};
+    use kanban_tui::app::mode::{AppMode, DialogMode};
+    use std::collections::HashSet;
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let active = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Active".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+    let bravo = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Bravo".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+    let alpha = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Alpha".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+    let charlie = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Charlie".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+
+    let snapshot = Snapshot {
+        archived_boards: Vec::new(),
+        boards: app.ctx.data_store().list_boards().unwrap(),
+        columns: app.ctx.data_store().list_all_columns().unwrap(),
+        cards: app.ctx.data_store().list_all_cards().unwrap(),
+        archived_cards: app.ctx.data_store().list_archived_cards().unwrap(),
+        sprints: app.ctx.data_store().list_all_sprints().unwrap(),
+        labels: app.ctx.data_store().list_labels().unwrap(),
+        graph: app.ctx.data_store().get_graph().unwrap(),
+        prefixes: Vec::new(),
+    };
+    app.load_snapshot(snapshot);
+    app.selection.active_card_id = Some(active.id);
+
+    app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
+    app.relationship.card_ids = vec![bravo.id, alpha.id, charlie.id];
+    app.relationship.popup_list.update_item_count(3);
+
+    app.relationship.search_active = true;
+    app.handle_manage_parents_popup(KeyCode::Char('a'));
+    assert_eq!(
+        app.relationship.popup_list.get_selected_index(),
+        Some(0),
+        "filtering must reset the selection to the first filtered card"
+    );
+
+    app.handle_manage_parents_popup(KeyCode::Enter);
+    app.handle_manage_parents_popup(KeyCode::Char('j'));
+    assert_eq!(
+        app.relationship.popup_list.get_selected_index(),
+        Some(1),
+        "j must move within the filtered list"
+    );
+
+    app.handle_manage_parents_popup(KeyCode::Enter);
+
+    let graph = app.ctx.data_store().get_graph().unwrap();
+    let parents: HashSet<_> = graph.parents(active.id).into_iter().collect();
+    assert!(
+        parents.contains(&alpha.id),
+        "toggle-after-search must target the filtered card at the selected index (Alpha), got {parents:?}"
+    );
+    assert!(
+        !parents.contains(&bravo.id),
+        "toggle-after-search must not target the pre-filter index (Bravo)"
+    );
+}
+
+#[test]
+fn test_manage_parents_popup_search_change_resyncs_the_popup_list_count() {
+    use crossterm::event::KeyCode;
+    use kanban_domain::{CreateCardOptions, KanbanOperations, Snapshot};
+    use kanban_tui::app::mode::{AppMode, DialogMode};
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let mut ids = Vec::new();
+    for title in ["Alpha", "Bravo", "Charlie"] {
+        let card = app
+            .ctx
+            .create_card(
+                board.id,
+                column.id,
+                title.into(),
+                CreateCardOptions::default(),
+            )
+            .unwrap();
+        ids.push(card.id);
+    }
+
+    let snapshot = Snapshot {
+        archived_boards: Vec::new(),
+        boards: app.ctx.data_store().list_boards().unwrap(),
+        columns: app.ctx.data_store().list_all_columns().unwrap(),
+        cards: app.ctx.data_store().list_all_cards().unwrap(),
+        archived_cards: app.ctx.data_store().list_archived_cards().unwrap(),
+        sprints: app.ctx.data_store().list_all_sprints().unwrap(),
+        labels: app.ctx.data_store().list_labels().unwrap(),
+        graph: app.ctx.data_store().get_graph().unwrap(),
+        prefixes: Vec::new(),
+    };
+    app.load_snapshot(snapshot);
+
+    app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
+    app.relationship.card_ids = ids;
+    app.relationship.popup_list.update_item_count(3);
+
+    app.relationship.search_active = true;
+    app.handle_manage_parents_popup(KeyCode::Char('b'));
+    assert_eq!(
+        app.relationship.popup_list.len(),
+        1,
+        "the popup list count must follow the filtered set, not the stale candidate count"
+    );
+
+    let narrowed = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
+    });
+    assert!(narrowed.contains("Bravo"), "filtered view must show Bravo");
+    assert!(
+        !narrowed.contains("Alpha") && !narrowed.contains("Charlie"),
+        "filtered view must hide non-matching cards; output was:\n{narrowed}"
+    );
+
+    app.handle_manage_parents_popup(KeyCode::Backspace);
+    assert_eq!(
+        app.relationship.popup_list.len(),
+        3,
+        "relaxing the filter must re-sync the count back to the full filtered set"
+    );
+    assert_eq!(
+        app.relationship.popup_list.get_selected_index(),
+        Some(0),
+        "every filter change must reset the selection"
+    );
+}
+
+#[test]
+fn test_manage_parents_popup_space_toggles_the_checkbox_and_renders_it() {
+    use crossterm::event::KeyCode;
+    use kanban_domain::{CreateCardOptions, KanbanOperations};
+    use kanban_tui::app::mode::{AppMode, DialogMode};
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let active = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Active".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+    let parent = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Parent".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+
+    refresh_snapshot(&mut app);
+    app.selection.active_card_id = Some(active.id);
+
+    app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
+    app.relationship.card_ids = vec![parent.id];
+    app.relationship.popup_list.update_item_count(1);
+
+    app.handle_manage_parents_popup(KeyCode::Char(' '));
+    refresh_snapshot(&mut app);
+    let checked = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
+    });
+    assert!(
+        checked.contains("[✓] Parent"),
+        "Space must toggle the checkbox on; output was:\n{checked}"
+    );
+
+    app.handle_manage_parents_popup(KeyCode::Char(' '));
+    refresh_snapshot(&mut app);
+    let unchecked = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
+    });
+    assert!(
+        unchecked.contains("[ ] Parent"),
+        "Space must toggle the checkbox back off; output was:\n{unchecked}"
+    );
+}
+
+fn refresh_snapshot(app: &mut App) {
+    let snapshot = kanban_domain::Snapshot {
+        archived_boards: Vec::new(),
+        boards: app.ctx.data_store().list_boards().unwrap(),
+        columns: app.ctx.data_store().list_all_columns().unwrap(),
+        cards: app.ctx.data_store().list_all_cards().unwrap(),
+        archived_cards: app.ctx.data_store().list_archived_cards().unwrap(),
+        sprints: app.ctx.data_store().list_all_sprints().unwrap(),
+        labels: app.ctx.data_store().list_labels().unwrap(),
+        graph: app.ctx.data_store().get_graph().unwrap(),
+        prefixes: Vec::new(),
+    };
+    app.load_snapshot(snapshot);
 }
 
 fn candidate_index_by_title(app: &App, title: &str) -> usize {

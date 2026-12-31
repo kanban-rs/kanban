@@ -1209,9 +1209,9 @@ impl App {
         let current_parents: std::collections::HashSet<_> =
             graph.parents(card_id).into_iter().collect();
 
+        self.relationship.open_popup_list(eligible_cards.len());
         self.relationship.card_ids = eligible_cards;
         self.relationship.selected = current_parents;
-        self.relationship.selection.set(Some(0));
         self.relationship.search.clear();
 
         self.open_dialog(DialogMode::ManageParents);
@@ -1733,9 +1733,9 @@ impl App {
         let current_children: std::collections::HashSet<_> =
             graph.children(card_id).into_iter().collect();
 
+        self.relationship.open_popup_list(eligible_cards.len());
         self.relationship.card_ids = eligible_cards;
         self.relationship.selected = current_children;
-        self.relationship.selection.set(Some(0));
         self.relationship.search.clear();
 
         self.open_dialog(DialogMode::ManageChildren);
