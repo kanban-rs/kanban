@@ -350,6 +350,86 @@ fn test_manage_popup_detach_removes_row_from_relationship_box() {
     );
 }
 
+#[test]
+fn test_manage_parents_popup_pages_long_candidate_list_and_keeps_selection_visible() {
+    use crossterm::event::KeyCode;
+    use kanban_domain::{CreateCardOptions, KanbanOperations, Snapshot};
+    use kanban_tui::app::mode::{AppMode, DialogMode};
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let active = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Active".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+
+    let mut candidate_ids = Vec::new();
+    for i in 0..30 {
+        let card = app
+            .ctx
+            .create_card(
+                board.id,
+                column.id,
+                format!("Card-{i:02}"),
+                CreateCardOptions::default(),
+            )
+            .unwrap();
+        candidate_ids.push(card.id);
+    }
+
+    let snapshot = Snapshot {
+        archived_boards: Vec::new(),
+        boards: app.ctx.data_store().list_boards().unwrap(),
+        columns: app.ctx.data_store().list_all_columns().unwrap(),
+        cards: app.ctx.data_store().list_all_cards().unwrap(),
+        archived_cards: app.ctx.data_store().list_archived_cards().unwrap(),
+        sprints: app.ctx.data_store().list_all_sprints().unwrap(),
+        labels: app.ctx.data_store().list_labels().unwrap(),
+        graph: app.ctx.data_store().get_graph().unwrap(),
+        prefixes: Vec::new(),
+    };
+    app.load_snapshot(snapshot);
+    app.selection.active_card_id = Some(active.id);
+
+    app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
+    app.relationship.card_ids = candidate_ids;
+
+    for _ in 0..25 {
+        app.handle_manage_parents_popup(KeyCode::Char('j'));
+    }
+
+    let output = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::components::render_manage_parents_popup(&app, frame);
+    });
+
+    assert!(
+        output.contains("Card-25"),
+        "the selected row (index 25 of 30) must be visible in the popup buffer after navigating deep; output was:\n{output}"
+    );
+    assert!(
+        !output.contains("Card-00"),
+        "rows scrolled above the viewport must not be rendered; output was:\n{output}"
+    );
+    assert!(
+        output.contains("above"),
+        "a scroll indicator must appear when content exists above the viewport; output was:\n{output}"
+    );
+    assert!(
+        output.contains("below"),
+        "a scroll indicator must appear when content exists below the viewport; output was:\n{output}"
+    );
+}
+
 fn candidate_index_by_title(app: &App, title: &str) -> usize {
     app.relationship
         .card_ids
