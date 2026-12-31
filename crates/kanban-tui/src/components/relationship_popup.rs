@@ -1,3 +1,4 @@
+use crate::app::relationship::relationship_cards_matching_search;
 use crate::app::App;
 use crate::components::centered_rect;
 use kanban_view::ListComponent;
@@ -78,24 +79,11 @@ fn render_relationship_search_box(app: &App, frame: &mut Frame, area: ratatui::l
 
 fn render_relationship_card_list(app: &mut App, frame: &mut Frame, area: ratatui::layout::Rect) {
     let highlight_bg = app.highlight_bg();
-    let filtered_cards: Vec<_> = if app.relationship.search.is_empty() {
-        app.relationship.card_ids.clone()
-    } else {
-        let search_lower = app.relationship.search.to_lowercase();
-        app.relationship
-            .card_ids
-            .iter()
-            .filter(|card_id| {
-                app.model
-                    .card_by_id_state(**card_id)
-                    .loaded()
-                    .copied()
-                    .map(|c| c.title.to_lowercase().contains(&search_lower))
-                    .unwrap_or(false)
-            })
-            .copied()
-            .collect()
-    };
+    let filtered_cards = relationship_cards_matching_search(
+        &app.model,
+        &app.relationship.card_ids,
+        &app.relationship.search,
+    );
 
     if filtered_cards.is_empty() {
         frame.render_widget(

@@ -1,3 +1,4 @@
+use crate::app::relationship::relationship_cards_matching_search;
 use crate::app::{App, AppMode};
 use crossterm::event::KeyCode;
 use kanban_domain::commands::{ColumnCommand, Command, UpdateColumn};
@@ -659,21 +660,11 @@ impl App {
         }) {
             return None;
         }
-        let search_lower = self.relationship.search.to_lowercase();
-        Some(
-            self.relationship
-                .card_ids
-                .iter()
-                .filter(|card_id| {
-                    self.model
-                        .card_by_id_state(**card_id)
-                        .loaded()
-                        .map(|c| c.title.to_lowercase().contains(&search_lower))
-                        .unwrap_or(false)
-                })
-                .copied()
-                .collect(),
-        )
+        Some(relationship_cards_matching_search(
+            &self.model,
+            &self.relationship.card_ids,
+            &self.relationship.search,
+        ))
     }
 
     fn handle_relationship_popup(&mut self, key_code: KeyCode, is_parent_mode: bool) {
@@ -720,7 +711,7 @@ impl App {
                 self.relationship.search_active = true;
             }
             KeyCode::Char('j') | KeyCode::Down => {
-                if self.sync_relationship_popup_list().is_none() {
+                if !self.sync_relationship_popup_list() {
                     self.set_error("Cards are not loaded yet");
                     return;
                 }
@@ -788,11 +779,16 @@ impl App {
         }
     }
 
-    fn sync_relationship_popup_list(&mut self) -> Option<usize> {
-        let filtered = self.filtered_relationship_card_ids()?;
-        let count = filtered.len();
-        self.relationship.popup_list.update_item_count(count);
-        Some(count)
+    fn sync_relationship_popup_list(&mut self) -> bool {
+        match self.filtered_relationship_card_ids() {
+            Some(filtered) => {
+                self.relationship
+                    .popup_list
+                    .update_item_count(filtered.len());
+                true
+            }
+            None => false,
+        }
     }
 
     fn update_relationship_selection_after_search(&mut self) -> bool {
