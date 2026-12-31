@@ -90,6 +90,13 @@ pub struct App {
     pub error_log: Arc<Mutex<crate::error_log::ErrorLogState>>,
     pub auto_open_seen_count: usize,
     pub(crate) choose_storage_backend: StorageBackendChoice,
+    /// The resolved dark/light mode plus the runtime session toggle.
+    pub theme_surface: crate::theme::ThemeSurface,
+    /// Cached palette overrides from the theme file and inline `[colors]`,
+    /// resolved once and refreshed on config change so the theme file is not
+    /// re-read every frame.
+    pub(crate) palette_overrides:
+        std::collections::BTreeMap<crate::theme::ThemeToken, ratatui::style::Color>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
