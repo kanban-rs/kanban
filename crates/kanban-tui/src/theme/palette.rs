@@ -1,4 +1,5 @@
 use super::colors;
+use super::mode::ThemeMode;
 use super::token::ThemeToken;
 use ratatui::style::{Color, Style};
 
@@ -41,11 +42,12 @@ impl ColorOverrides {
     }
 }
 
-/// Which built-in palette a [`Theme`] resolves tokens against. `Light` is
-/// added by the light-palette card; both implement the same [`Theme::style`].
+/// Which built-in palette a [`Theme`] resolves tokens against. Both variants
+/// implement the same [`Theme::style`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Palette {
     Dark,
+    Light,
 }
 
 impl Theme {
@@ -54,6 +56,25 @@ impl Theme {
             palette: Palette::Dark,
             overrides: ColorOverrides::default(),
             palette_overrides: std::collections::BTreeMap::new(),
+        }
+    }
+
+    /// The light-terminal palette: dark ink and `Dark*` accents for light
+    /// backgrounds. Interchangeable with [`Theme::dark`] behind the same
+    /// [`Theme::style`].
+    pub fn light() -> Self {
+        Self {
+            palette: Palette::Light,
+            overrides: ColorOverrides::default(),
+            palette_overrides: std::collections::BTreeMap::new(),
+        }
+    }
+
+    /// Build the palette for a resolved [`ThemeMode`].
+    pub fn for_mode(mode: ThemeMode) -> Self {
+        match mode {
+            ThemeMode::Dark => Self::dark(),
+            ThemeMode::Light => Self::light(),
         }
     }
 
@@ -77,6 +98,7 @@ impl Theme {
     pub fn color(&self, token: ThemeToken) -> Color {
         match self.palette {
             Palette::Dark => dark_color(token),
+            Palette::Light => light_color(token),
         }
     }
 
@@ -151,10 +173,69 @@ fn dark_color(token: ThemeToken) -> Color {
     }
 }
 
+/// The built-in light palette. Contrast rationale by token group:
+///
+/// - **Text roles** invert luminance: the dark palette's light ink becomes
+///   dark ink (`NormalText` White→Black), so text stays legible on a light
+///   terminal background.
+/// - **Accents** (borders, priority, points, status, feedback) keep their
+///   hue but drop to a dark tone (`#800000`, `#008000`, `#808000`, `#008080`,
+///   `#800080` — the classic ANSI dark-palette values) so they stay legible
+///   on a light background. Explicit RGB is used rather than ANSI `Dark*`
+///   variants both because ratatui only exposes `DarkGray` and because RGB
+///   is terminal-palette independent.
+/// - **Selection and popup backgrounds** become light fills (light blue,
+///   light gray) rather than saturated ones, so the dark ink of selected rows
+///   and popup text stays legible on top of them.
+/// - **Self-contained pairs** (save-error bar fg/bg, delete/restore flashes)
+///   are saturated fg-on-bg combinations that read correctly against any
+///   terminal background, so they are unchanged.
+fn light_color(token: ThemeToken) -> Color {
+    match token {
+        ThemeToken::FocusedBorder => Color::Rgb(0, 128, 128),
+        ThemeToken::InsertBorder => Color::Rgb(128, 0, 0),
+        ThemeToken::UnfocusedBorder => Color::DarkGray,
+        ThemeToken::DialogUnfocusedBorder => Color::Gray,
+        ThemeToken::DeletedViewBorder => Color::Rgb(128, 128, 0),
+        ThemeToken::SelectedBg => Color::Rgb(173, 216, 230),
+        ThemeToken::ActiveItem => Color::Rgb(0, 128, 0),
+        ThemeToken::HighlightText => Color::Rgb(128, 128, 0),
+        ThemeToken::NormalText => Color::Black,
+        ThemeToken::SecondaryText => colors::LABEL_TEXT,
+        ThemeToken::PlaceholderText => Color::Rgb(140, 140, 140),
+        ThemeToken::FieldLabel => Color::Rgb(0, 128, 128),
+        ThemeToken::PriorityCritical => Color::Rgb(128, 0, 0),
+        ThemeToken::PriorityHigh => Color::Rgb(178, 34, 34),
+        ThemeToken::PriorityMedium => Color::Rgb(128, 128, 0),
+        ThemeToken::PriorityLow => Color::Black,
+        ThemeToken::Points1 => Color::Rgb(0, 128, 128),
+        ThemeToken::Points2 => Color::Rgb(0, 128, 0),
+        ThemeToken::Points3 => Color::Rgb(128, 128, 0),
+        ThemeToken::Points4 => Color::Rgb(128, 0, 128),
+        ThemeToken::Points5 => Color::Rgb(128, 0, 0),
+        ThemeToken::StatusActive => Color::Rgb(0, 128, 0),
+        ThemeToken::StatusPlanning => Color::Rgb(128, 128, 0),
+        ThemeToken::StatusCompleted => Color::Gray,
+        ThemeToken::StatusCancelled => Color::Rgb(128, 0, 0),
+        ThemeToken::PopupBg => Color::Rgb(235, 235, 235),
+        ThemeToken::Error => Color::Rgb(128, 0, 0),
+        ThemeToken::Success => Color::Rgb(0, 128, 0),
+        ThemeToken::Warning => Color::Rgb(128, 128, 0),
+        ThemeToken::FlashDelete => colors::FLASH_DELETE,
+        ThemeToken::FlashRestore => colors::FLASH_RESTORE,
+        ThemeToken::SaveErrorBarFg => Color::White,
+        ThemeToken::SaveErrorBarBg => Color::Red,
+        ThemeToken::Muted => Color::Gray,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::theme::colors::*;
+    use crate::theme::mode::ThemeMode;
+    use crate::theme::providers::ConfigProvider;
+    use crate::theme::surface::ThemeSurface;
     use crate::theme::token::ThemeToken;
 
     /// Every token must resolve to exactly the built-in constant it replaces,
@@ -222,6 +303,147 @@ mod tests {
         assert_eq!(theme.resolve_color(ThemeToken::Success), Color::Green);
         // The raw palette color is untouched by overrides.
         assert_eq!(theme.color(ThemeToken::NormalText), colors::NORMAL_TEXT);
+    }
+
+    /// Every token resolves to a light-background-appropriate value: dark
+    /// ink for text, `Dark*` accent variants, light fills for selection and
+    /// popup backgrounds. The exhaustive match in `light_color` makes the
+    /// coverage compiler-enforced; this table pins the values.
+    #[test]
+    fn test_light_palette_resolves_every_token_to_its_light_value() {
+        let theme = Theme::light();
+        let cases: &[(ThemeToken, Color)] = &[
+            (ThemeToken::FocusedBorder, Color::Rgb(0, 128, 128)),
+            (ThemeToken::InsertBorder, Color::Rgb(128, 0, 0)),
+            (ThemeToken::UnfocusedBorder, Color::DarkGray),
+            (ThemeToken::DialogUnfocusedBorder, Color::Gray),
+            (ThemeToken::DeletedViewBorder, Color::Rgb(128, 128, 0)),
+            (ThemeToken::SelectedBg, Color::Rgb(173, 216, 230)),
+            (ThemeToken::ActiveItem, Color::Rgb(0, 128, 0)),
+            (ThemeToken::HighlightText, Color::Rgb(128, 128, 0)),
+            (ThemeToken::NormalText, Color::Black),
+            (ThemeToken::SecondaryText, Color::DarkGray),
+            (ThemeToken::PlaceholderText, Color::Rgb(140, 140, 140)),
+            (ThemeToken::FieldLabel, Color::Rgb(0, 128, 128)),
+            (ThemeToken::PriorityCritical, Color::Rgb(128, 0, 0)),
+            (ThemeToken::PriorityHigh, Color::Rgb(178, 34, 34)),
+            (ThemeToken::PriorityMedium, Color::Rgb(128, 128, 0)),
+            (ThemeToken::PriorityLow, Color::Black),
+            (ThemeToken::Points1, Color::Rgb(0, 128, 128)),
+            (ThemeToken::Points2, Color::Rgb(0, 128, 0)),
+            (ThemeToken::Points3, Color::Rgb(128, 128, 0)),
+            (ThemeToken::Points4, Color::Rgb(128, 0, 128)),
+            (ThemeToken::Points5, Color::Rgb(128, 0, 0)),
+            (ThemeToken::StatusActive, Color::Rgb(0, 128, 0)),
+            (ThemeToken::StatusPlanning, Color::Rgb(128, 128, 0)),
+            (ThemeToken::StatusCompleted, Color::Gray),
+            (ThemeToken::StatusCancelled, Color::Rgb(128, 0, 0)),
+            (ThemeToken::PopupBg, Color::Rgb(235, 235, 235)),
+            (ThemeToken::Error, Color::Rgb(128, 0, 0)),
+            (ThemeToken::Success, Color::Rgb(0, 128, 0)),
+            (ThemeToken::Warning, Color::Rgb(128, 128, 0)),
+            (ThemeToken::FlashDelete, FLASH_DELETE),
+            (ThemeToken::FlashRestore, FLASH_RESTORE),
+            (ThemeToken::SaveErrorBarFg, Color::White),
+            (ThemeToken::SaveErrorBarBg, Color::Red),
+            (ThemeToken::Muted, Color::Gray),
+        ];
+        assert_eq!(cases.len(), ThemeToken::all().len());
+        for (token, expected) in cases {
+            assert_eq!(
+                theme.color(*token),
+                *expected,
+                "token {token:?} must resolve to its light value"
+            );
+        }
+    }
+
+    /// Contrast rationale spot-checks: text roles invert luminance (dark ink
+    /// on a light terminal) while accents keep their hue at `Dark*` strength.
+    #[test]
+    fn test_light_palette_inverts_text_roles_and_darkens_accents() {
+        let light = Theme::light();
+        let dark = Theme::dark();
+        // Text roles: light ink becomes dark ink.
+        assert_eq!(light.color(ThemeToken::NormalText), Color::Black);
+        assert_eq!(dark.color(ThemeToken::NormalText), Color::White);
+        // Accents: same hue family, darker tone for contrast on light.
+        assert_eq!(
+            light.color(ThemeToken::FocusedBorder),
+            Color::Rgb(0, 128, 128)
+        );
+        assert_eq!(dark.color(ThemeToken::FocusedBorder), Color::Cyan);
+        assert_eq!(
+            light.color(ThemeToken::PriorityCritical),
+            Color::Rgb(128, 0, 0)
+        );
+        // Selection background is a light fill, not a saturated one, so the
+        // dark ink of selected rows stays legible.
+        assert_eq!(
+            light.color(ThemeToken::SelectedBg),
+            Color::Rgb(173, 216, 230)
+        );
+        assert_eq!(dark.color(ThemeToken::SelectedBg), Color::Blue);
+    }
+
+    /// End-to-end: `theme = system` defers to the terminal; a light terminal
+    /// renders the light palette, a dark terminal keeps the dark one, and an
+    /// explicit `theme = light` config pins light over a dark terminal.
+    #[test]
+    fn test_system_config_with_light_terminal_resolves_light_palette_end_to_end() {
+        let config = ConfigProvider::new(&kanban_core::AppConfig {
+            theme: Some("system".into()),
+            ..Default::default()
+        });
+        let terminal = FakeTerminal(ThemeMode::Light);
+        let surface = ThemeSurface::resolve(&[&config, &terminal]);
+        let theme = Theme::for_mode(surface.mode());
+        assert_eq!(surface.mode(), ThemeMode::Light);
+        assert_eq!(theme.color(ThemeToken::NormalText), Color::Black);
+        assert_eq!(
+            theme.color(ThemeToken::FocusedBorder),
+            Color::Rgb(0, 128, 128)
+        );
+    }
+
+    #[test]
+    fn test_system_config_with_dark_terminal_keeps_dark_palette_end_to_end() {
+        let config = ConfigProvider::new(&kanban_core::AppConfig {
+            theme: Some("system".into()),
+            ..Default::default()
+        });
+        let terminal = FakeTerminal(ThemeMode::Dark);
+        let surface = ThemeSurface::resolve(&[&config, &terminal]);
+        let theme = Theme::for_mode(surface.mode());
+        assert_eq!(surface.mode(), ThemeMode::Dark);
+        assert_eq!(theme.color(ThemeToken::NormalText), Color::White);
+    }
+
+    #[test]
+    fn test_explicit_light_config_pins_light_over_dark_terminal() {
+        let config = ConfigProvider::new(&kanban_core::AppConfig {
+            theme: Some("light".into()),
+            ..Default::default()
+        });
+        let terminal = FakeTerminal(ThemeMode::Dark);
+        let surface = ThemeSurface::resolve(&[&config, &terminal]);
+        let theme = Theme::for_mode(surface.mode());
+        assert_eq!(surface.mode(), ThemeMode::Light);
+        assert_eq!(theme.color(ThemeToken::NormalText), Color::Black);
+    }
+
+    struct FakeTerminal(ThemeMode);
+
+    impl crate::theme::ThemeProvider for FakeTerminal {
+        fn name(&self) -> &'static str {
+            "fake-terminal"
+        }
+        fn detect(&self) -> Option<ThemeMode> {
+            Some(self.0)
+        }
+        fn priority(&self) -> u8 {
+            50
+        }
     }
 
     #[test]
