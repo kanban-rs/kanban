@@ -3,7 +3,7 @@ use crate::theme::*;
 use kanban_domain::Card;
 use kanban_domain::Model;
 use kanban_view::ListComponent;
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier};
 use ratatui::text::{Line, Span};
 use uuid::Uuid;
 
@@ -62,9 +62,15 @@ pub fn render_relationship_section(
 
                     let style = config.item_style();
 
+                    let title_style = if card.is_completed() {
+                        style.add_modifier(Modifier::CROSSED_OUT)
+                    } else {
+                        style
+                    };
+
                     let line = Line::from(vec![
                         Span::styled("→ ", text_styles.secondary),
-                        Span::styled(card.title.clone(), style),
+                        Span::styled(card.title.clone(), title_style),
                     ]);
                     lines.push(line);
                 }
@@ -85,4 +91,92 @@ pub fn render_relationship_section(
     }
 
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::render_relationship_section;
+    use crate::theme::{text_styles, SELECTED_BG};
+    use kanban_core::AppConfig;
+    use kanban_domain::{Card, CardStatus};
+    use kanban_view::ListComponent;
+    use ratatui::style::Modifier;
+    use uuid::Uuid;
+
+    fn title_style<'a>(
+        lines: &'a [ratatui::text::Line<'static>],
+        title: &str,
+    ) -> &'a ratatui::text::Span<'static> {
+        lines
+            .iter()
+            .flat_map(|line| line.spans.iter())
+            .find(|span| span.content == title)
+            .expect("title span not found in rendered lines")
+    }
+
+    fn make_card(title: &str, status: CardStatus) -> Card {
+        let mut card = Card::new(Uuid::new_v4(), Uuid::new_v4(), title, 0);
+        card.update_status(status);
+        card
+    }
+
+    #[test]
+    fn test_render_relationship_section_done_card_title_is_crossed_out() {
+        let done = make_card("done-child", CardStatus::Done);
+        let open = make_card("open-child", CardStatus::Todo);
+        let card_ids = [done.id, open.id];
+        let cards = [done.clone(), open.clone()];
+
+        let mut list = ListComponent::new(false);
+        list.update_item_count(card_ids.len());
+
+        let lines = render_relationship_section(
+            &card_ids,
+            &cards,
+            "Children",
+            false,
+            &list,
+            10,
+            SELECTED_BG,
+            text_styles(&AppConfig::default()),
+        );
+
+        assert!(
+            title_style(&lines, "done-child")
+                .style
+                .add_modifier
+                .contains(Modifier::CROSSED_OUT),
+            "done card title should be struck through"
+        );
+    }
+
+    #[test]
+    fn test_render_relationship_section_not_done_card_title_has_no_modifier() {
+        let done = make_card("done-child", CardStatus::Done);
+        let open = make_card("open-child", CardStatus::Todo);
+        let card_ids = [done.id, open.id];
+        let cards = [done.clone(), open.clone()];
+
+        let mut list = ListComponent::new(false);
+        list.update_item_count(card_ids.len());
+
+        let lines = render_relationship_section(
+            &card_ids,
+            &cards,
+            "Children",
+            false,
+            &list,
+            10,
+            SELECTED_BG,
+            text_styles(&AppConfig::default()),
+        );
+
+        assert!(
+            !title_style(&lines, "open-child")
+                .style
+                .add_modifier
+                .contains(Modifier::CROSSED_OUT),
+            "non-done card title must not be struck through"
+        );
+    }
 }
