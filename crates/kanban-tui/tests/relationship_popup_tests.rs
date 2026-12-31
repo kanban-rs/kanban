@@ -239,3 +239,127 @@ fn test_manage_parents_popup_cycle_surfaces_error_banner_to_user() {
         "failed attach_child must not toggle the popup selection"
     );
 }
+
+#[test]
+fn test_manage_popup_toggle_shows_linked_card_in_relationship_box() {
+    use crossterm::event::KeyCode;
+
+    let mut app = App::test_default();
+
+    app.handle_create_board_key();
+    app.input.set("Board".to_string());
+    app.handle_create_board_dialog(KeyCode::Enter);
+    app.handle_selection_activate();
+    assert!(app.selection.active_board_id.is_some(), "board activated");
+
+    for title in ["C", "P", "T"] {
+        app.handle_create_card_key();
+        app.input.set(title.to_string());
+        app.handle_create_card_dialog(KeyCode::Enter);
+    }
+
+    for _ in 0..10 {
+        let selected = app.get_selected_card_in_context().map(|c| c.title.clone());
+        if selected.as_deref() == Some("T") {
+            break;
+        }
+        app.handle_navigation_down();
+    }
+    let selected = app.get_selected_card_in_context().map(|c| c.title.clone());
+    assert_eq!(selected.as_deref(), Some("T"), "navigated to card T");
+    app.handle_selection_activate();
+
+    app.handle_manage_parents();
+    let idx = candidate_index_by_title(&app, "P");
+    app.relationship.selection.set(Some(idx));
+    app.handle_manage_parents_popup(KeyCode::Enter);
+    app.handle_manage_parents_popup(KeyCode::Esc);
+
+    app.handle_manage_children();
+    let idx = candidate_index_by_title(&app, "C");
+    app.relationship.selection.set(Some(idx));
+    app.handle_manage_children_popup(KeyCode::Enter);
+    app.handle_manage_children_popup(KeyCode::Esc);
+
+    let output = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::ui::render(&mut app, frame);
+    });
+
+    assert!(
+        output.contains("→ P"),
+        "P must appear as a row in the Parents box after the toggle; box output was:\n{output}"
+    );
+    assert!(
+        output.contains("→ C"),
+        "C must appear as a row in the Children box after the toggle; box output was:\n{output}"
+    );
+}
+
+#[test]
+fn test_manage_popup_detach_removes_row_from_relationship_box() {
+    use crossterm::event::KeyCode;
+
+    let mut app = App::test_default();
+
+    app.handle_create_board_key();
+    app.input.set("Board".to_string());
+    app.handle_create_board_dialog(KeyCode::Enter);
+    app.handle_selection_activate();
+
+    for title in ["C", "P", "T"] {
+        app.handle_create_card_key();
+        app.input.set(title.to_string());
+        app.handle_create_card_dialog(KeyCode::Enter);
+    }
+
+    for _ in 0..10 {
+        let selected = app.get_selected_card_in_context().map(|c| c.title.clone());
+        if selected.as_deref() == Some("T") {
+            break;
+        }
+        app.handle_navigation_down();
+    }
+    app.handle_selection_activate();
+
+    app.handle_manage_parents();
+    let idx = candidate_index_by_title(&app, "P");
+    app.relationship.selection.set(Some(idx));
+    app.handle_manage_parents_popup(KeyCode::Enter);
+    app.handle_manage_parents_popup(KeyCode::Esc);
+
+    let attached = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::ui::render(&mut app, frame);
+    });
+    assert!(
+        attached.contains("→ P"),
+        "P must appear after attach; output was:\n{attached}"
+    );
+
+    app.handle_manage_parents();
+    let idx = candidate_index_by_title(&app, "P");
+    app.relationship.selection.set(Some(idx));
+    app.handle_manage_parents_popup(KeyCode::Enter);
+    app.handle_manage_parents_popup(KeyCode::Esc);
+
+    let detached = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::ui::render(&mut app, frame);
+    });
+    assert!(
+        !detached.contains("→ P"),
+        "P must be gone from the Parents box after detach; output was:\n{detached}"
+    );
+}
+
+fn candidate_index_by_title(app: &App, title: &str) -> usize {
+    app.relationship
+        .card_ids
+        .iter()
+        .position(|id| {
+            app.model
+                .card_by_id_state(*id)
+                .loaded()
+                .map(|c| c.title == title)
+                .unwrap_or(false)
+        })
+        .unwrap_or_else(|| panic!("candidate card {title:?} missing from popup list"))
+}

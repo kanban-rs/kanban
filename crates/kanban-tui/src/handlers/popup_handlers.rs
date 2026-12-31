@@ -758,6 +758,7 @@ impl App {
                                 match result {
                                     Ok(inv) => {
                                         self.resolve_after_command(inv);
+                                        self.refresh_relationship_counts();
                                         if was_selected {
                                             self.relationship.selected.remove(&selected_card_id);
                                         } else {
