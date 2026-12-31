@@ -173,7 +173,11 @@ fn fit_popup_selection_into_view(
     filtered_count: usize,
     raw_height: usize,
 ) {
+    let had_selection = popup_list.get_selected_index().is_some();
     popup_list.update_item_count(filtered_count);
+    if !had_selection {
+        popup_list.selection.clear();
+    }
     // Two passes because an indicator appearing after the first pass changes
     // the adjusted height the selection must stay visible within.
     let h0 = popup_list.get_adjusted_viewport_height(raw_height);

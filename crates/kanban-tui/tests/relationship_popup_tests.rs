@@ -679,6 +679,54 @@ fn refresh_snapshot(app: &mut App) {
 }
 
 #[test]
+fn test_manage_parents_popup_render_does_not_reselect_after_the_selection_was_cleared() {
+    use kanban_domain::{CreateCardOptions, KanbanOperations, Snapshot};
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let card = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Alpha".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+
+    let snapshot = Snapshot {
+        archived_boards: Vec::new(),
+        boards: app.ctx.data_store().list_boards().unwrap(),
+        columns: app.ctx.data_store().list_all_columns().unwrap(),
+        cards: app.ctx.data_store().list_all_cards().unwrap(),
+        archived_cards: app.ctx.data_store().list_archived_cards().unwrap(),
+        sprints: app.ctx.data_store().list_all_sprints().unwrap(),
+        labels: app.ctx.data_store().list_labels().unwrap(),
+        graph: app.ctx.data_store().get_graph().unwrap(),
+        prefixes: Vec::new(),
+    };
+    app.load_snapshot(snapshot);
+
+    app.relationship.card_ids = vec![card.id];
+    app.relationship.popup_list.update_item_count(1);
+    app.relationship.popup_list.selection.clear();
+
+    let _ = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
+    });
+
+    assert!(
+        app.relationship.popup_list.get_selected_index().is_none(),
+        "rendering must not resurrect a selection that a declined search recompute cleared"
+    );
+}
+
+#[test]
 fn test_manage_parents_popup_shows_no_eligible_message_when_all_candidates_are_unresolvable() {
     let mut app = App::test_default();
     app.relationship.card_ids = vec![uuid::Uuid::new_v4()];
