@@ -1,5 +1,6 @@
 use crate::CoreResult;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub const DEFAULT_STORAGE_BACKEND: &str = "json";
 pub const DEFAULT_JSON_FILENAME: &str = "boards.json";
@@ -99,6 +100,15 @@ pub struct AppConfig {
     pub accent_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    /// Optional path to a dedicated theme file (TOML or JSON) supplying palette
+    /// colors. Auto-discovered next to the config file when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_file: Option<String>,
+    /// Inline palette overrides as a nested map: group -> token name ->
+    /// `#RRGGBB` (e.g. `[colors.text] normal`). Merged over the theme file,
+    /// which is merged over the built-in palette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colors: Option<BTreeMap<String, BTreeMap<String, String>>>,
 }
 
 impl AppConfig {
@@ -204,6 +214,30 @@ impl AppConfig {
             .as_deref()
             .map(str::trim)
             .filter(|raw| !raw.is_empty() && ThemePreference::parse(raw).is_none())
+    }
+
+    /// Every inline `colors` entry whose value is neither empty ("built-in
+    /// default") nor a valid `#RRGGBB`, as `(group.token, error)` pairs.
+    /// Startup logs one warning per entry; the values then resolve to the
+    /// built-in default.
+    pub fn invalid_color_overrides(&self) -> Vec<(String, String)> {
+        self.colors
+            .iter()
+            .flatten()
+            .flat_map(|(group, tokens)| {
+                tokens.iter().filter_map(move |(token, raw)| {
+                    if raw.is_empty() {
+                        return None;
+                    }
+                    raw.parse::<crate::HexColor>().err().map(|e| {
+                        (
+                            format!("{group}.{token}"),
+                            format!("{e}; using the built-in default"),
+                        )
+                    })
+                })
+            })
+            .collect()
     }
 
     /// `None` when unset or when the stored string is not `#RRGGBB`; an invalid
@@ -1043,5 +1077,82 @@ mod tests {
         assert!(serialized.contains("\"theme\":\"light\""));
         let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
         assert_eq!(deserialized.theme, Some("light".into()));
+    }
+
+    #[test]
+    fn test_theme_file_key_round_trips_through_json() {
+        let config = AppConfig {
+            theme_file: Some("~/themes/mine.toml".into()),
+            ..Default::default()
+        };
+        let serialized = serde_json::to_string(&config).unwrap();
+        assert!(serialized.contains("theme_file"));
+        let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(deserialized.theme_file, Some("~/themes/mine.toml".into()));
+    }
+
+    #[test]
+    fn test_colors_key_round_trips_through_json() {
+        let mut text = BTreeMap::new();
+        text.insert("normal".to_string(), "#FFFFFF".to_string());
+        let mut borders = BTreeMap::new();
+        borders.insert("focused".to_string(), "#00FFFF".to_string());
+        let mut colors = BTreeMap::new();
+        colors.insert("text".to_string(), text);
+        colors.insert("borders".to_string(), borders);
+        let config = AppConfig {
+            colors: Some(colors),
+            ..Default::default()
+        };
+        let serialized = serde_json::to_string(&config).unwrap();
+        assert!(serialized.contains("colors"));
+        let deserialized: AppConfig = serde_json::from_str(&serialized).unwrap();
+        let colors = deserialized.colors.unwrap();
+        assert_eq!(
+            colors
+                .get("text")
+                .and_then(|g| g.get("normal"))
+                .map(String::as_str),
+            Some("#FFFFFF")
+        );
+        assert_eq!(
+            colors
+                .get("borders")
+                .and_then(|g| g.get("focused"))
+                .map(String::as_str),
+            Some("#00FFFF")
+        );
+    }
+
+    #[test]
+    fn test_invalid_color_overrides_reports_each_bad_value() {
+        let mut text = BTreeMap::new();
+        text.insert("normal".to_string(), "#FFFFFF".to_string());
+        text.insert("bad".to_string(), "chartreuse".to_string());
+        text.insert("empty".to_string(), "".to_string());
+        let mut colors = BTreeMap::new();
+        colors.insert("text".to_string(), text);
+        let config = AppConfig {
+            colors: Some(colors),
+            ..Default::default()
+        };
+        let invalid = config.invalid_color_overrides();
+        assert_eq!(invalid.len(), 1);
+        assert_eq!(invalid[0].0, "text.bad");
+        assert!(invalid[0].1.contains("using the built-in default"));
+    }
+
+    #[test]
+    fn test_invalid_color_overrides_is_empty_when_absent_or_valid() {
+        assert!(AppConfig::default().invalid_color_overrides().is_empty());
+        let mut text = BTreeMap::new();
+        text.insert("normal".to_string(), "#FFFFFF".to_string());
+        let mut colors = BTreeMap::new();
+        colors.insert("text".to_string(), text);
+        let config = AppConfig {
+            colors: Some(colors),
+            ..Default::default()
+        };
+        assert!(config.invalid_color_overrides().is_empty());
     }
 }
