@@ -63,7 +63,9 @@ pub fn render_relationship_section(
                     let style = config.item_style();
 
                     let title_style = if card.is_completed() {
-                        style.add_modifier(Modifier::CROSSED_OUT)
+                        style
+                            .patch(text_styles.secondary)
+                            .add_modifier(Modifier::CROSSED_OUT)
                     } else {
                         style
                     };
@@ -120,17 +122,16 @@ mod tests {
         card
     }
 
-    #[test]
-    fn test_render_relationship_section_done_card_title_is_crossed_out() {
+    fn render_pair() -> Vec<ratatui::text::Line<'static>> {
         let done = make_card("done-child", CardStatus::Done);
         let open = make_card("open-child", CardStatus::Todo);
         let card_ids = [done.id, open.id];
-        let cards = [done.clone(), open.clone()];
+        let cards = [done, open];
 
         let mut list = ListComponent::new(false);
         list.update_item_count(card_ids.len());
 
-        let lines = render_relationship_section(
+        render_relationship_section(
             &card_ids,
             &cards,
             "Children",
@@ -139,7 +140,13 @@ mod tests {
             10,
             SELECTED_BG,
             text_styles(&AppConfig::default()),
-        );
+        )
+    }
+
+    #[test]
+    fn test_render_relationship_section_done_card_title_is_crossed_out_and_greyed() {
+        let lines = render_pair();
+        let styles = text_styles(&AppConfig::default());
 
         assert!(
             title_style(&lines, "done-child")
@@ -148,28 +155,17 @@ mod tests {
                 .contains(Modifier::CROSSED_OUT),
             "done card title should be struck through"
         );
+        assert_eq!(
+            title_style(&lines, "done-child").style.fg,
+            styles.secondary.fg,
+            "done card title should be greyed out like the main list"
+        );
     }
 
     #[test]
     fn test_render_relationship_section_not_done_card_title_has_no_modifier() {
-        let done = make_card("done-child", CardStatus::Done);
-        let open = make_card("open-child", CardStatus::Todo);
-        let card_ids = [done.id, open.id];
-        let cards = [done.clone(), open.clone()];
-
-        let mut list = ListComponent::new(false);
-        list.update_item_count(card_ids.len());
-
-        let lines = render_relationship_section(
-            &card_ids,
-            &cards,
-            "Children",
-            false,
-            &list,
-            10,
-            SELECTED_BG,
-            text_styles(&AppConfig::default()),
-        );
+        let lines = render_pair();
+        let styles = text_styles(&AppConfig::default());
 
         assert!(
             !title_style(&lines, "open-child")
@@ -177,6 +173,11 @@ mod tests {
                 .add_modifier
                 .contains(Modifier::CROSSED_OUT),
             "non-done card title must not be struck through"
+        );
+        assert_eq!(
+            title_style(&lines, "open-child").style.fg,
+            styles.normal.fg,
+            "non-done card title keeps the normal text color"
         );
     }
 }
