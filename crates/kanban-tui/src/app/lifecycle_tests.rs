@@ -101,6 +101,8 @@ async fn test_save_worker_does_not_send_completion_on_conflict() {
         error_log: Arc::new(Mutex::new(crate::error_log::ErrorLogState::default())),
         auto_open_seen_count: 0,
         choose_storage_backend: StorageBackendChoice::default(),
+        theme_surface: crate::theme::ThemeSurface::resolve(&[]),
+        palette_overrides: std::collections::BTreeMap::new(),
     };
 
     app.spawn_save_worker(save_rx, None);
@@ -642,6 +644,8 @@ fn app_with_backend(
         error_log: Arc::new(Mutex::new(crate::error_log::ErrorLogState::default())),
         auto_open_seen_count: 0,
         choose_storage_backend: StorageBackendChoice::default(),
+        theme_surface: crate::theme::ThemeSurface::resolve(&[]),
+        palette_overrides: std::collections::BTreeMap::new(),
     };
     (app, save_rx)
 }

@@ -25,7 +25,7 @@ fn classify(action: &KeybindingAction) -> Purity {
         NavigateDown | NavigateUp | NavigateLeft | NavigateRight | SelectItem | Escape
         | FocusPanel(_) | JumpToTop | JumpToBottom | JumpHalfViewportUp | JumpHalfViewportDown
         | ToggleCardSelection | ClearCardSelection | SelectAllCards | ShowHelp | EditCard
-        | Search => Purity::Pure,
+        | ToggleTheme | Search => Purity::Pure,
 
         CreateCard
         | CreateBoard

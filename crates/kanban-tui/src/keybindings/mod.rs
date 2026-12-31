@@ -73,6 +73,7 @@ pub enum KeybindingAction {
     OpenSettings,
     ExportBoards,
     ResetColors,
+    ToggleTheme,
     CopyBranchName,
     CopyGitCheckoutCommand,
     ConfirmPrefixCollision,

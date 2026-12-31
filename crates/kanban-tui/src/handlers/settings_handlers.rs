@@ -399,6 +399,18 @@ impl App {
         }
     }
 
+    /// Flip the dark/light theme for this session. Session-only: it sets a
+    /// runtime override on the [`crate::theme::ThemeSurface`] and never writes
+    /// the config file. Bound to `t` in Settings.
+    pub fn toggle_theme(&mut self) {
+        self.theme_surface.toggle();
+        let label = match self.theme_surface.mode() {
+            crate::theme::ThemeMode::Dark => "dark",
+            crate::theme::ThemeMode::Light => "light",
+        };
+        self.set_success(format!("Theme: {label}"));
+    }
+
     pub fn handle_settings_key(
         &mut self,
         key: KeyCode,
@@ -428,6 +440,10 @@ impl App {
             KeyCode::Char('e') => self.open_config_editor(terminal, event_handler),
             KeyCode::Char('r') => {
                 self.reset_colors();
+                false
+            }
+            KeyCode::Char('t') => {
+                self.toggle_theme();
                 false
             }
             KeyCode::Char('x') => {

@@ -37,33 +37,49 @@ impl App {
     /// a write that updates one and not the other splits the session.
     pub(crate) fn set_app_config(&mut self, config: kanban_core::AppConfig) {
         self.ctx.set_app_config(config.clone());
-        self.app_config = config;
+        self.app_config = config.clone();
+        // Refresh the cached palette overrides so a theme-file / inline
+        // `[colors]` change takes effect without a restart. The resolved mode
+        // is a startup-time concern; only the session toggle changes it live.
+        self.palette_overrides = Self::resolve_palette_overrides(&config);
     }
 
     pub fn highlight_bg(&self) -> ratatui::style::Color {
-        crate::theme::highlight_background(&self.app_config)
+        self.theme()
+            .resolve_color(crate::theme::ThemeToken::SelectedBg)
     }
 
-    /// Resolved text styles for the current frame, re-resolved from
-    /// `app_config` on every call so a config change takes effect without a
+    /// Resolved text styles for the current frame, re-resolved from the active
+    /// theme on every call so a config change or toggle takes effect without a
     /// restart.
     pub fn text_styles(&self) -> crate::theme::TextStyles {
-        crate::theme::text_styles(&self.app_config)
+        let theme = self.theme();
+        crate::theme::TextStyles {
+            normal: theme.style(crate::theme::ThemeToken::NormalText),
+            secondary: theme.style(crate::theme::ThemeToken::SecondaryText),
+        }
     }
 
     /// Resolved accent styles (box borders and their titles) for the current
-    /// frame, re-resolved from `app_config` on every call so a config change
-    /// takes effect without a restart.
+    /// frame, re-resolved from the active theme on every call so a config
+    /// change or toggle takes effect without a restart.
     pub fn accent_styles(&self) -> crate::theme::AccentStyles {
-        crate::theme::accent_styles(&self.app_config)
+        let theme = self.theme();
+        crate::theme::AccentStyles {
+            focused: theme.style(crate::theme::ThemeToken::FocusedBorder),
+            unfocused: theme.style(crate::theme::ThemeToken::UnfocusedBorder),
+        }
     }
 
-    /// The active [`crate::theme::Theme`] for the current frame: the dark
-    /// palette with the five config keys applied as overrides. Renderers read
-    /// tokens off this; they never pick raw colors.
+    /// The active [`crate::theme::Theme`] for the current frame: the palette
+    /// for the resolved mode (with the session toggle applied), the five
+    /// config keys as overrides, and the cached theme-file / inline `[colors]`
+    /// palette overrides. Renderers read tokens off this; they never pick raw
+    /// colors.
     pub fn theme(&self) -> crate::theme::Theme {
-        crate::theme::Theme::dark()
+        crate::theme::Theme::for_mode(self.theme_surface.mode())
             .with_overrides(crate::theme::ColorOverrides::from_config(&self.app_config))
+            .with_palette_overrides(self.palette_overrides.clone())
     }
 
     #[doc(hidden)]
@@ -122,6 +138,26 @@ impl App {
             error_log: Arc::new(Mutex::new(crate::error_log::ErrorLogState::default())),
             auto_open_seen_count: 0,
             choose_storage_backend: StorageBackendChoice::default(),
+            // Empty provider chain: deterministic Dark fallback with no
+            // provider side effects (no `gsettings` spawn, no env reads) in
+            // tests. Real startup resolves the full chain in `new_with_store`.
+            theme_surface: crate::theme::ThemeSurface::resolve(&[]),
+            palette_overrides: std::collections::BTreeMap::new(),
+        }
+    }
+
+    /// Resolve the palette overrides from a config, logging and swallowing a
+    /// broken theme file so a bad file degrades to the built-in palette
+    /// instead of failing startup.
+    pub(crate) fn resolve_palette_overrides(
+        config: &kanban_core::AppConfig,
+    ) -> std::collections::BTreeMap<crate::theme::ThemeToken, ratatui::style::Color> {
+        match crate::theme::resolve_palette_overrides(config) {
+            Ok(map) => map,
+            Err(e) => {
+                tracing::warn!("Ignoring theme file: {e}");
+                std::collections::BTreeMap::new()
+            }
         }
     }
 }
@@ -176,5 +212,50 @@ mod tests {
 
         app.app_config.primary_text_color = Some("blue".to_string());
         assert_eq!(app.text_styles().normal, default_styles.normal);
+    }
+
+    #[test]
+    fn test_toggle_theme_flips_the_resolved_palette() {
+        let mut app = App::test_default();
+        // Dark is the default: light ink on a dark terminal.
+        assert_eq!(app.theme_surface.mode(), crate::theme::ThemeMode::Dark);
+        assert_eq!(
+            app.theme().color(crate::theme::ThemeToken::NormalText),
+            ratatui::style::Color::White
+        );
+
+        app.toggle_theme();
+
+        // The session toggle flips the effective mode and the palette with it.
+        assert_eq!(app.theme_surface.mode(), crate::theme::ThemeMode::Light);
+        assert_eq!(
+            app.theme().color(crate::theme::ThemeToken::NormalText),
+            ratatui::style::Color::Black
+        );
+        // Derived accessors follow the toggled palette on the next frame.
+        assert_eq!(
+            app.text_styles().normal,
+            ratatui::style::Style::default().fg(ratatui::style::Color::Black)
+        );
+        assert_eq!(
+            app.accent_styles().focused,
+            ratatui::style::Style::default().fg(ratatui::style::Color::Rgb(0, 128, 128))
+        );
+    }
+
+    #[test]
+    fn test_toggle_theme_is_session_only_and_leaves_config_untouched() {
+        let mut app = App::test_default();
+        let theme_before = app.app_config.theme.clone();
+
+        app.toggle_theme();
+        app.toggle_theme();
+
+        // The toggle only sets a runtime override; the config is never written.
+        assert_eq!(app.app_config.theme, theme_before);
+        assert_eq!(
+            app.theme_surface.session_override(),
+            Some(crate::theme::ThemeMode::Dark)
+        );
     }
 }

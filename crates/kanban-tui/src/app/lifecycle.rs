@@ -106,6 +106,9 @@ impl App {
                 "Ignoring theme '{value}' in the config file: must be dark, light, or system"
             );
         }
+        // Resolve before `app_config` is moved into the struct below.
+        let theme_surface = Self::build_theme_surface(&app_config);
+        let palette_overrides = Self::resolve_palette_overrides(&app_config);
         let app = Self {
             store_manager,
             should_quit: false,
@@ -147,9 +150,31 @@ impl App {
             error_log: Arc::new(Mutex::new(crate::error_log::ErrorLogState::default())),
             auto_open_seen_count: 0,
             choose_storage_backend: StorageBackendChoice::default(),
+            theme_surface,
+            palette_overrides,
         };
 
         Ok((app, save_rx))
+    }
+
+    /// Resolve the theme surface from the full provider chain: the explicit
+    /// `theme` config key (priority 100), then terminal `COLORFGBG` (50), then
+    /// the OS provider (40). The session toggle (KAN-1876) layers on top later.
+    fn build_theme_surface(config: &kanban_core::AppConfig) -> crate::theme::ThemeSurface {
+        use crate::theme::{
+            os_provider, ConfigProvider, TerminalProvider, ThemeProvider, ThemeSurface,
+        };
+        let config_provider = ConfigProvider::new(config);
+        let terminal = TerminalProvider;
+        let os = os_provider();
+        let mut providers: Vec<&dyn ThemeProvider> = vec![
+            &config_provider as &dyn ThemeProvider,
+            &terminal as &dyn ThemeProvider,
+        ];
+        if let Some(ref os) = os {
+            providers.push(os.as_ref());
+        }
+        ThemeSurface::resolve(&providers)
     }
 
     pub fn spawn_save_worker(

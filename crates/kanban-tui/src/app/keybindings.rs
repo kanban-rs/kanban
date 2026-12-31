@@ -221,6 +221,7 @@ impl App {
             KeybindingAction::OpenSettings => self.handle_open_settings(),
             KeybindingAction::ExportBoards => self.open_export_boards_dialog(),
             KeybindingAction::ResetColors => self.reset_colors(),
+            KeybindingAction::ToggleTheme => self.toggle_theme(),
             KeybindingAction::ConfirmPrefixCollision => {
                 self.handle_confirm_sprint_prefix_collision_popup(KeyCode::Enter);
             }

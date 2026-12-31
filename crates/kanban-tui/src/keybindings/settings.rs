@@ -79,6 +79,12 @@ impl KeybindingProvider for SettingsViewProvider {
             KeybindingAction::ResetColors,
         ));
         bindings.push(Keybinding::new(
+            "t",
+            "theme",
+            "Toggle dark/light theme",
+            KeybindingAction::ToggleTheme,
+        ));
+        bindings.push(Keybinding::new(
             "q/Esc",
             "back",
             "Back to normal view",
@@ -86,5 +92,25 @@ impl KeybindingProvider for SettingsViewProvider {
         ));
 
         KeybindingContext::new("Settings", bindings)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The help popup and footer both render `SettingsViewProvider`'s
+    /// bindings, so advertising `t` here is what makes the toggle discoverable.
+    #[test]
+    fn test_settings_provider_advertises_the_theme_toggle() {
+        let provider = SettingsViewProvider::new(SettingsFocus::Configuration);
+        let context = provider.get_context();
+        assert!(
+            context
+                .bindings
+                .iter()
+                .any(|b| b.key == "t" && matches!(b.action, KeybindingAction::ToggleTheme)),
+            "Settings must advertise the `t` theme toggle for the help popup and footer"
+        );
     }
 }
