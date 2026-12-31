@@ -679,6 +679,60 @@ fn refresh_snapshot(app: &mut App) {
 }
 
 #[test]
+fn test_manage_parents_popup_k_navigation_does_not_banner_when_the_cards_tier_is_not_loaded() {
+    use crossterm::event::KeyCode;
+    use kanban_domain::{CreateCardOptions, KanbanOperations, Snapshot};
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let card = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Alpha".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+
+    let snapshot = Snapshot {
+        archived_boards: Vec::new(),
+        boards: app.ctx.data_store().list_boards().unwrap(),
+        columns: app.ctx.data_store().list_all_columns().unwrap(),
+        cards: app.ctx.data_store().list_all_cards().unwrap(),
+        archived_cards: app.ctx.data_store().list_archived_cards().unwrap(),
+        sprints: app.ctx.data_store().list_all_sprints().unwrap(),
+        labels: app.ctx.data_store().list_labels().unwrap(),
+        graph: app.ctx.data_store().get_graph().unwrap(),
+        prefixes: Vec::new(),
+    };
+    app.load_snapshot(snapshot);
+
+    app.relationship.card_ids = vec![card.id, uuid::Uuid::new_v4()];
+    app.relationship.popup_list.update_item_count(2);
+    app.relationship.popup_list.jump_to(1);
+    app.relationship.search = "a".to_string();
+
+    app.handle_manage_parents_popup(KeyCode::Char('k'));
+
+    assert!(
+        app.ui_state.banner.is_none(),
+        "k navigation must not banner on an unloaded cards tier; banner was: {:?}",
+        app.ui_state.banner.as_ref().map(|b| &b.message)
+    );
+    assert_eq!(
+        app.relationship.popup_list.get_selected_index(),
+        Some(0),
+        "k must still move the selection within the last synced count"
+    );
+}
+
+#[test]
 fn test_manage_parents_popup_render_does_not_reselect_after_the_selection_was_cleared() {
     use kanban_domain::{CreateCardOptions, KanbanOperations, Snapshot};
 

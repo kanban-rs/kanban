@@ -727,10 +727,7 @@ impl App {
                 self.relationship.popup_list.navigate_down();
             }
             KeyCode::Char('k') | KeyCode::Up => {
-                if self.sync_relationship_popup_list().is_none() {
-                    self.set_error("Cards are not loaded yet");
-                    return;
-                }
+                self.sync_relationship_popup_list();
                 self.relationship.popup_list.navigate_up();
             }
             KeyCode::Char(' ') | KeyCode::Enter => {
