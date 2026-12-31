@@ -5,10 +5,14 @@ use ratatui::style::{Color, Style};
 /// A palette of token -> color. `dark()` reproduces the built-in constants
 /// exactly; `light()` (added later) is an interchangeable palette behind the
 /// same [`Theme::style`] interface.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Theme {
     palette: Palette,
     overrides: ColorOverrides,
+    /// Palette overrides supplied by a theme file and/or the inline `[colors]`
+    /// block, keyed by token. Checked before the built-in palette; empty by
+    /// default so the built-in palette is unchanged.
+    palette_overrides: std::collections::BTreeMap<ThemeToken, Color>,
 }
 
 /// The five configurable color roles, parsed from [`kanban_core::AppConfig`].
@@ -49,12 +53,23 @@ impl Theme {
         Self {
             palette: Palette::Dark,
             overrides: ColorOverrides::default(),
+            palette_overrides: std::collections::BTreeMap::new(),
         }
     }
 
     /// Attach config overrides so [`Theme::style`] resolves through them.
     pub fn with_overrides(mut self, overrides: ColorOverrides) -> Self {
         self.overrides = overrides;
+        self
+    }
+
+    /// Attach palette overrides supplied by a theme file and/or the inline
+    /// `[colors]` block. These take precedence over the built-in palette.
+    pub fn with_palette_overrides(
+        mut self,
+        palette_overrides: std::collections::BTreeMap<ThemeToken, Color>,
+    ) -> Self {
+        self.palette_overrides = palette_overrides;
         self
     }
 
@@ -67,6 +82,9 @@ impl Theme {
 
     /// Palette color with the config override for this token applied.
     pub fn resolve_color(&self, token: ThemeToken) -> Color {
+        if let Some(color) = self.palette_overrides.get(&token) {
+            return *color;
+        }
         match token {
             ThemeToken::SelectedBg if self.overrides.selected_bg.is_some() => {
                 self.overrides.selected_bg.unwrap()
@@ -187,5 +205,40 @@ mod tests {
                 "token {token:?} must match its built-in color"
             );
         }
+    }
+
+    #[test]
+    fn test_palette_overrides_win_for_listed_tokens_and_leave_the_rest_alone() {
+        let mut overrides = std::collections::BTreeMap::new();
+        overrides.insert(ThemeToken::NormalText, Color::Rgb(10, 20, 30));
+        let theme = Theme::dark().with_palette_overrides(overrides);
+
+        // Overridden token resolves to the supplied color.
+        assert_eq!(
+            theme.resolve_color(ThemeToken::NormalText),
+            Color::Rgb(10, 20, 30)
+        );
+        // A token with no override still resolves to the built-in palette.
+        assert_eq!(theme.resolve_color(ThemeToken::Success), Color::Green);
+        // The raw palette color is untouched by overrides.
+        assert_eq!(theme.color(ThemeToken::NormalText), colors::NORMAL_TEXT);
+    }
+
+    #[test]
+    fn test_palette_overrides_take_precedence_over_config_color_overrides() {
+        let mut overrides = std::collections::BTreeMap::new();
+        overrides.insert(ThemeToken::NormalText, Color::Rgb(1, 2, 3));
+        let config_overrides = ColorOverrides {
+            normal_text: Some(Color::Rgb(200, 200, 200)),
+            ..Default::default()
+        };
+        let theme = Theme::dark()
+            .with_overrides(config_overrides)
+            .with_palette_overrides(overrides);
+        // The theme-file / inline [colors] layer wins over the legacy key.
+        assert_eq!(
+            theme.resolve_color(ThemeToken::NormalText),
+            Color::Rgb(1, 2, 3)
+        );
     }
 }
