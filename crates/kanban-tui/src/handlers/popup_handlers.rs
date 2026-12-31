@@ -758,11 +758,6 @@ impl App {
                                 match result {
                                     Ok(inv) => {
                                         self.resolve_after_command(inv);
-                                        // The boxes render their rows from the
-                                        // ListComponent viewport, so their item
-                                        // counts must follow the refreshed graph;
-                                        // without this the rows stay empty until
-                                        // the detail view is re-entered (KAN-1879).
                                         self.refresh_relationship_counts();
                                         if was_selected {
                                             self.relationship.selected.remove(&selected_card_id);
