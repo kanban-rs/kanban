@@ -678,6 +678,21 @@ fn refresh_snapshot(app: &mut App) {
     app.load_snapshot(snapshot);
 }
 
+#[test]
+fn test_manage_parents_popup_shows_no_eligible_message_when_all_candidates_are_unresolvable() {
+    let mut app = App::test_default();
+    app.relationship.card_ids = vec![uuid::Uuid::new_v4()];
+
+    let output = helpers::render_widget_to_string(120, 40, |frame| {
+        kanban_tui::components::render_manage_parents_popup(&mut app, frame);
+    });
+
+    assert!(
+        output.contains("No eligible"),
+        "a non-empty candidate list whose cards cannot be resolved must fall back to the no-eligible message; output was:\n{output}"
+    );
+}
+
 fn candidate_index_by_title(app: &App, title: &str) -> usize {
     app.relationship
         .card_ids

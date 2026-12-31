@@ -158,6 +158,13 @@ fn render_relationship_card_list(app: &mut App, frame: &mut Frame, area: ratatui
         "card",
     ));
 
+    if lines.is_empty() {
+        lines.push(Line::from(Span::styled(
+            "No eligible cards found",
+            Style::default().fg(Color::DarkGray),
+        )));
+    }
+
     frame.render_widget(Paragraph::new(lines), area);
 }
 
