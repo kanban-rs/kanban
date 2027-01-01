@@ -350,6 +350,105 @@ fn test_manage_popup_detach_removes_row_from_relationship_box() {
     );
 }
 
+fn first_cell_style_for(buffer: &ratatui::buffer::Buffer, needle: &str) -> ratatui::style::Style {
+    for y in 0..buffer.area.height {
+        let mut row = String::new();
+        for x in 0..buffer.area.width {
+            row.push_str(buffer.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "));
+        }
+        if let Some(byte_idx) = row.find(needle) {
+            let x = row[..byte_idx].chars().count() as u16;
+            return buffer.cell((x, y)).expect("cell exists").style();
+        }
+    }
+    panic!("text {needle:?} not found in buffer");
+}
+
+#[test]
+fn test_manage_parents_popup_renders_indicators_and_hint_in_a_reliably_visible_color() {
+    use crossterm::event::KeyCode;
+    use kanban_domain::{CreateCardOptions, KanbanOperations, Snapshot};
+    use kanban_tui::app::mode::{AppMode, DialogMode};
+    use ratatui::backend::TestBackend;
+    use ratatui::style::Color;
+    use ratatui::Terminal;
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let active = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Active".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+
+    let mut candidate_ids = Vec::new();
+    for i in 0..30 {
+        let card = app
+            .ctx
+            .create_card(
+                board.id,
+                column.id,
+                format!("Card-{i:02}"),
+                CreateCardOptions::default(),
+            )
+            .unwrap();
+        candidate_ids.push(card.id);
+    }
+
+    let snapshot = Snapshot {
+        archived_boards: Vec::new(),
+        boards: app.ctx.data_store().list_boards().unwrap(),
+        columns: app.ctx.data_store().list_all_columns().unwrap(),
+        cards: app.ctx.data_store().list_all_cards().unwrap(),
+        archived_cards: app.ctx.data_store().list_archived_cards().unwrap(),
+        sprints: app.ctx.data_store().list_all_sprints().unwrap(),
+        labels: app.ctx.data_store().list_labels().unwrap(),
+        graph: app.ctx.data_store().get_graph().unwrap(),
+        prefixes: Vec::new(),
+    };
+    app.load_snapshot(snapshot);
+    app.selection.active_card_id = Some(active.id);
+
+    app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
+    app.relationship.card_ids = candidate_ids;
+
+    for _ in 0..25 {
+        app.handle_manage_parents_popup(KeyCode::Char('j'));
+    }
+
+    let backend = TestBackend::new(120, 40);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|frame| {
+            kanban_tui::components::render_manage_parents_popup(&mut app, frame);
+        })
+        .unwrap();
+    let buffer = terminal.backend().buffer().clone();
+
+    let indicator_style = first_cell_style_for(&buffer, "cards below");
+    let hint_style = first_cell_style_for(&buffer, "j/k: navigate");
+
+    assert_eq!(
+        indicator_style.fg,
+        Some(Color::Gray),
+        "the below-indicator must render in a color every palette shows on the black popup background"
+    );
+    assert_eq!(
+        hint_style.fg,
+        Some(Color::Gray),
+        "the hint line must render in a color every palette shows on the black popup background"
+    );
+}
+
 #[test]
 fn test_manage_parents_popup_pages_long_candidate_list_and_keeps_selection_visible() {
     use crossterm::event::KeyCode;
