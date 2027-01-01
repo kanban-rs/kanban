@@ -172,7 +172,7 @@ fn test_manage_parents_popup_selected_row_uses_the_configured_background_highlig
 
     app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
     app.relationship.card_ids = vec![parent.id];
-    app.relationship.selection.set(Some(0));
+    app.relationship.popup_list.update_item_count(1);
 
     let buffer = render_app(&mut app);
     let (x, y) = find_cell_position(&buffer, "] Parent");

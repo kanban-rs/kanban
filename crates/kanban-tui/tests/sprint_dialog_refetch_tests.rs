@@ -782,7 +782,7 @@ async fn test_relationship_popup_add_edge_refetches_the_graph_and_the_card_tiers
     app.selection.active_card_id = Some(a.id);
     app.relationship.card_ids = vec![b.id];
     app.relationship.selected.clear();
-    app.relationship.selection.set(Some(0));
+    app.relationship.popup_list.update_item_count(1);
     app.mode = AppMode::Dialog(DialogMode::ManageChildren);
 
     app.handle_manage_children_popup(KeyCode::Enter);
@@ -828,7 +828,7 @@ async fn test_relationship_popup_remove_edge_refetches_the_graph_and_the_card_ti
     app.selection.active_card_id = Some(a.id);
     app.relationship.card_ids = vec![b.id];
     app.relationship.selected = std::collections::HashSet::from([b.id]);
-    app.relationship.selection.set(Some(0));
+    app.relationship.popup_list.update_item_count(1);
     app.mode = AppMode::Dialog(DialogMode::ManageParents);
 
     app.handle_manage_parents_popup(KeyCode::Enter);

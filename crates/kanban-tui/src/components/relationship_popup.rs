@@ -1,5 +1,7 @@
+use crate::app::relationship::relationship_cards_matching_search;
 use crate::app::App;
 use crate::components::centered_rect;
+use kanban_view::ListComponent;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Style},
@@ -8,15 +10,15 @@ use ratatui::{
     Frame,
 };
 
-pub fn render_manage_parents_popup(app: &App, frame: &mut Frame) {
+pub fn render_manage_parents_popup(app: &mut App, frame: &mut Frame) {
     render_relationship_popup(app, frame, "Set Parents");
 }
 
-pub fn render_manage_children_popup(app: &App, frame: &mut Frame) {
+pub fn render_manage_children_popup(app: &mut App, frame: &mut Frame) {
     render_relationship_popup(app, frame, "Set Children");
 }
 
-fn render_relationship_popup(app: &App, frame: &mut Frame, title: &str) {
+fn render_relationship_popup(app: &mut App, frame: &mut Frame, title: &str) {
     let area = centered_rect(60, 70, frame.area());
     frame.render_widget(Clear, area);
 
@@ -75,49 +77,76 @@ fn render_relationship_search_box(app: &App, frame: &mut Frame, area: ratatui::l
     frame.render_widget(search, area);
 }
 
-fn render_relationship_card_list(app: &App, frame: &mut Frame, area: ratatui::layout::Rect) {
+fn render_relationship_card_list(app: &mut App, frame: &mut Frame, area: ratatui::layout::Rect) {
     let highlight_bg = app.highlight_bg();
-    let filtered_cards: Vec<_> = if app.relationship.search.is_empty() {
-        app.relationship.card_ids.clone()
-    } else {
-        let search_lower = app.relationship.search.to_lowercase();
-        app.relationship
-            .card_ids
-            .iter()
-            .filter(|card_id| {
-                app.model
-                    .card_by_id_state(**card_id)
-                    .loaded()
-                    .copied()
-                    .map(|c| c.title.to_lowercase().contains(&search_lower))
-                    .unwrap_or(false)
-            })
-            .copied()
-            .collect()
-    };
+    let filtered_cards = relationship_cards_matching_search(
+        &app.model,
+        &app.relationship.card_ids,
+        &app.relationship.search,
+    );
+
+    if filtered_cards.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                "No eligible cards found",
+                Style::default().fg(Color::DarkGray),
+            ))),
+            area,
+        );
+        return;
+    }
+
+    fit_popup_selection_into_view(
+        &mut app.relationship.popup_list,
+        filtered_cards.len(),
+        area.height as usize,
+    );
+
+    let popup_list = &app.relationship.popup_list;
+    let viewport = popup_list.get_adjusted_viewport_height(area.height as usize);
+    let page_info = popup_list.get_render_info(viewport);
+    let selected_idx = popup_list.get_selected_index();
 
     let mut lines = vec![];
-    for (idx, card_id) in filtered_cards.iter().enumerate() {
-        if let Some(card) = app.model.card_by_id_state(*card_id).loaded().copied() {
-            let is_selected = app.relationship.selection.get() == Some(idx);
-            let is_checked = app.relationship.selected.contains(card_id);
+    lines.extend(crate::scroll_indicators::render_above_indicator_styled(
+        page_info.show_above_indicator,
+        page_info.items_above,
+        "card",
+        Style::default().fg(Color::Gray),
+    ));
 
-            let checkbox = if is_checked { "[✓]" } else { "[ ]" };
+    for idx in &page_info.visible_indices {
+        let Some(card_id) = filtered_cards.get(*idx) else {
+            continue;
+        };
+        let Some(card) = app.model.card_by_id_state(*card_id).loaded().copied() else {
+            continue;
+        };
+        let is_selected = selected_idx == Some(*idx);
+        let is_checked = app.relationship.selected.contains(card_id);
 
-            let style = if is_selected {
-                Style::default().fg(Color::White).bg(highlight_bg)
-            } else if is_checked {
-                Style::default().fg(Color::Green)
-            } else {
-                Style::default().fg(Color::White)
-            };
+        let checkbox = if is_checked { "[✓]" } else { "[ ]" };
 
-            lines.push(Line::from(Span::styled(
-                format!("{} {}", checkbox, card.title),
-                style,
-            )));
-        }
+        let style = if is_selected {
+            Style::default().fg(Color::White).bg(highlight_bg)
+        } else if is_checked {
+            Style::default().fg(Color::Green)
+        } else {
+            Style::default().fg(Color::White)
+        };
+
+        lines.push(Line::from(Span::styled(
+            format!("{} {}", checkbox, card.title),
+            style,
+        )));
     }
+
+    lines.extend(crate::scroll_indicators::render_below_indicator_styled(
+        page_info.show_below_indicator,
+        page_info.items_below,
+        "card",
+        Style::default().fg(Color::Gray),
+    ));
 
     if lines.is_empty() {
         lines.push(Line::from(Span::styled(
@@ -126,8 +155,27 @@ fn render_relationship_card_list(app: &App, frame: &mut Frame, area: ratatui::la
         )));
     }
 
-    let list = Paragraph::new(lines);
-    frame.render_widget(list, area);
+    frame.render_widget(Paragraph::new(lines), area);
+}
+
+fn fit_popup_selection_into_view(
+    popup_list: &mut ListComponent,
+    filtered_count: usize,
+    raw_height: usize,
+) {
+    let had_selection = popup_list.get_selected_index().is_some();
+    popup_list.update_item_count(filtered_count);
+    if !had_selection {
+        popup_list.selection.clear();
+    }
+    // Two passes because an indicator appearing after the first pass changes
+    // the adjusted height the selection must stay visible within.
+    let h0 = popup_list.get_adjusted_viewport_height(raw_height);
+    popup_list.ensure_selected_visible(h0);
+    let h1 = popup_list.get_adjusted_viewport_height(raw_height);
+    if h1 != h0 {
+        popup_list.ensure_selected_visible(h1);
+    }
 }
 
 fn render_relationship_instructions(app: &App, frame: &mut Frame, area: ratatui::layout::Rect) {
@@ -136,7 +184,6 @@ fn render_relationship_instructions(app: &App, frame: &mut Frame, area: ratatui:
     } else {
         "j/k: navigate | Space: toggle | /: search | Esc: close"
     };
-    let instructions =
-        Paragraph::new(instructions_text).style(Style::default().fg(Color::DarkGray));
+    let instructions = Paragraph::new(instructions_text).style(Style::default().fg(Color::Gray));
     frame.render_widget(instructions, area);
 }

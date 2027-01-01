@@ -1,3 +1,4 @@
+use crate::app::relationship::relationship_cards_matching_search;
 use crate::app::{App, AppMode};
 use crossterm::event::KeyCode;
 use kanban_domain::commands::{ColumnCommand, Command, UpdateColumn};
@@ -659,21 +660,11 @@ impl App {
         }) {
             return None;
         }
-        let search_lower = self.relationship.search.to_lowercase();
-        Some(
-            self.relationship
-                .card_ids
-                .iter()
-                .filter(|card_id| {
-                    self.model
-                        .card_by_id_state(**card_id)
-                        .loaded()
-                        .map(|c| c.title.to_lowercase().contains(&search_lower))
-                        .unwrap_or(false)
-                })
-                .copied()
-                .collect(),
-        )
+        Some(relationship_cards_matching_search(
+            &self.model,
+            &self.relationship.card_ids,
+            &self.relationship.search,
+        ))
     }
 
     fn handle_relationship_popup(&mut self, key_code: KeyCode, is_parent_mode: bool) {
@@ -691,7 +682,7 @@ impl App {
                 KeyCode::Backspace => {
                     self.relationship.search.pop();
                     if !self.update_relationship_selection_after_search() {
-                        self.relationship.selection.clear();
+                        self.relationship.popup_list.selection.clear();
                     }
                 }
                 KeyCode::Char(c) => {
@@ -711,7 +702,7 @@ impl App {
                 self.pop_mode();
                 self.relationship.card_ids.clear();
                 self.relationship.selected.clear();
-                self.relationship.selection.clear();
+                self.relationship.popup_list.reset();
                 self.relationship.search.clear();
                 self.relationship.search_active = false;
             }
@@ -720,22 +711,26 @@ impl App {
                 self.relationship.search_active = true;
             }
             KeyCode::Char('j') | KeyCode::Down => {
-                let Some(filtered_cards) = self.filtered_relationship_card_ids() else {
+                if !self.sync_relationship_popup_list() {
                     self.set_error("Cards are not loaded yet");
                     return;
-                };
-                self.relationship.selection.next(filtered_cards.len());
+                }
+                self.relationship.popup_list.navigate_down();
             }
             KeyCode::Char('k') | KeyCode::Up => {
-                self.relationship.selection.prev();
+                self.sync_relationship_popup_list();
+                self.relationship.popup_list.navigate_up();
             }
             KeyCode::Char(' ') | KeyCode::Enter => {
                 let Some(filtered_cards) = self.filtered_relationship_card_ids() else {
                     self.set_error("Cards are not loaded yet");
                     return;
                 };
+                self.relationship
+                    .popup_list
+                    .update_item_count(filtered_cards.len());
                 // Toggle relationship
-                if let Some(idx) = self.relationship.selection.get() {
+                if let Some(idx) = self.relationship.popup_list.get_selected_index() {
                     if let Some(selected_card_id) = filtered_cards.get(idx).copied() {
                         if let Some(active_id) = self.selection.active_card_id {
                             if let Some(current_card) =
@@ -784,15 +779,30 @@ impl App {
         }
     }
 
+    fn sync_relationship_popup_list(&mut self) -> bool {
+        match self.filtered_relationship_card_ids() {
+            Some(filtered) => {
+                self.relationship
+                    .popup_list
+                    .update_item_count(filtered.len());
+                true
+            }
+            None => false,
+        }
+    }
+
     fn update_relationship_selection_after_search(&mut self) -> bool {
         let Some(filtered) = self.filtered_relationship_card_ids() else {
             self.set_error("Cards are not loaded yet");
             return false;
         };
+        self.relationship
+            .popup_list
+            .update_item_count(filtered.len());
         if filtered.is_empty() {
-            self.relationship.selection.clear();
+            self.relationship.popup_list.selection.clear();
         } else {
-            self.relationship.selection.set(Some(0));
+            self.relationship.popup_list.selection.set(Some(0));
         }
         true
     }
@@ -916,7 +926,8 @@ mod tests {
 
         app.relationship.card_ids = vec![fx.p_id, fx.b_id, fx.c_id];
         app.relationship.selected = HashSet::from_iter(vec![fx.p_id]);
-        app.relationship.selection.set(Some(1));
+        app.relationship.popup_list.update_item_count(3);
+        app.relationship.popup_list.jump_to(1);
 
         app.handle_manage_parents_popup(KeyCode::Enter);
 
@@ -1026,7 +1037,9 @@ mod tests {
     fn test_relationship_search_with_not_loaded_cards_tier_banners_and_preserves_list() {
         let mut app = App::test_default();
         let (_board_id, _card_id) = seed_relationship_dialog(&mut app);
-        app.relationship.selection.set(Some(0));
+        app.relationship
+            .popup_list
+            .update_item_count(app.relationship.card_ids.len());
 
         let _ = app
             .model
@@ -1038,7 +1051,7 @@ mod tests {
         app.handle_manage_parents_popup(KeyCode::Char('f'));
 
         assert_eq!(
-            app.relationship.selection.get(),
+            app.relationship.popup_list.get_selected_index(),
             Some(0),
             "a NotLoaded cards tier must not clear a staged selection"
         );
@@ -1065,7 +1078,7 @@ mod tests {
         let (_board_id, card_id) = seed_relationship_dialog(&mut app);
         let unresolvable_id = uuid::Uuid::new_v4();
         app.relationship.card_ids = vec![card_id, unresolvable_id];
-        app.relationship.selection.set(Some(0));
+        app.relationship.popup_list.update_item_count(2);
 
         let changed = app.model.apply_resolved(kanban_domain::Resolved {
             cards: kanban_domain::resolved::Collection {
@@ -1086,7 +1099,7 @@ mod tests {
         app.handle_manage_parents_popup(KeyCode::Char('f'));
 
         assert_eq!(
-            app.relationship.selection.get(),
+            app.relationship.popup_list.get_selected_index(),
             Some(0),
             "a Failed flat cards tier must not clear a staged selection"
         );
@@ -1110,7 +1123,9 @@ mod tests {
     fn test_relationship_search_char_with_a_not_loaded_cards_tier_leaves_the_buffer_unchanged() {
         let mut app = App::test_default();
         let (_board_id, _card_id) = seed_relationship_dialog(&mut app);
-        app.relationship.selection.set(Some(0));
+        app.relationship
+            .popup_list
+            .update_item_count(app.relationship.card_ids.len());
 
         let _ = app
             .model
@@ -1144,7 +1159,7 @@ mod tests {
         let (_board_id, card_id) = seed_relationship_dialog(&mut app);
         let unresolvable_id = uuid::Uuid::new_v4();
         app.relationship.card_ids = vec![card_id, unresolvable_id];
-        app.relationship.selection.set(Some(0));
+        app.relationship.popup_list.update_item_count(2);
         app.relationship.search = "ab".to_string();
 
         let changed = app.model.apply_resolved(kanban_domain::Resolved {
@@ -1170,7 +1185,7 @@ mod tests {
             "backspace always shrinks the buffer, so the filter stays clearable"
         );
         assert!(
-            app.relationship.selection.get().is_none(),
+            app.relationship.popup_list.get_selected_index().is_none(),
             "a declined recompute must drop the selection rather than leave a stale index"
         );
         assert!(
