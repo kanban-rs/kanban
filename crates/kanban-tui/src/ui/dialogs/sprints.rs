@@ -10,6 +10,7 @@ pub(crate) fn render_create_sprint_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -21,6 +22,7 @@ pub(crate) fn render_set_sprint_prefix_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -32,6 +34,7 @@ pub(crate) fn render_set_sprint_card_prefix_popup(app: &App, frame: &mut Frame) 
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 

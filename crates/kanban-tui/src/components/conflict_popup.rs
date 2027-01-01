@@ -1,24 +1,21 @@
 use crate::app::App;
-use crate::components::centered_rect;
+use crate::components::render_popup_with_block;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::Paragraph,
     Frame,
 };
 
 pub fn render_conflict_resolution_popup(app: &App, frame: &mut Frame) {
-    let area = centered_rect(70, 40, frame.area());
-    frame.render_widget(Clear, area);
-
-    let block = Block::default()
-        .title("File Conflict Detected")
-        .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
-
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let inner = render_popup_with_block(
+        frame,
+        "File Conflict Detected",
+        70,
+        40,
+        app.accent_styles().focused,
+    );
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -64,16 +61,13 @@ pub fn render_conflict_resolution_popup(app: &App, frame: &mut Frame) {
 }
 
 pub fn render_external_change_detected_popup(app: &App, frame: &mut Frame) {
-    let area = centered_rect(70, 40, frame.area());
-    frame.render_widget(Clear, area);
-
-    let block = Block::default()
-        .title("External File Change Detected")
-        .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
-
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let inner = render_popup_with_block(
+        frame,
+        "External File Change Detected",
+        70,
+        40,
+        app.accent_styles().focused,
+    );
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)

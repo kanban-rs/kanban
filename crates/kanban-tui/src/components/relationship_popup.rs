@@ -1,12 +1,12 @@
 use crate::app::relationship::relationship_cards_matching_search;
 use crate::app::App;
-use crate::components::centered_rect;
+use crate::components::render_popup_with_block;
 use kanban_view::ListComponent;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::{Block, Borders, Paragraph},
     Frame,
 };
 
@@ -19,16 +19,7 @@ pub fn render_manage_children_popup(app: &mut App, frame: &mut Frame) {
 }
 
 fn render_relationship_popup(app: &mut App, frame: &mut Frame, title: &str) {
-    let area = centered_rect(60, 70, frame.area());
-    frame.render_widget(Clear, area);
-
-    let block = Block::default()
-        .title(title)
-        .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
-
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let inner = render_popup_with_block(frame, title, 60, 70, app.accent_styles().focused);
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)

@@ -119,6 +119,7 @@ fn test_input_popup_border_keeps_the_built_in_style_when_text_colors_are_configu
                 "typed text",
                 0,
                 text_styles,
+                kanban_tui::theme::default_accent_styles().focused,
             );
         })
         .unwrap();

@@ -1,5 +1,5 @@
 use crate::app::App;
-use crate::components::centered_rect;
+use crate::components::render_popup_with_block;
 use crate::theme::*;
 use crate::ui::load_state_body;
 use kanban_core::viewport::scroll_offset_to_keep_visible;
@@ -10,21 +10,13 @@ use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::Style,
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::{Block, Borders, Paragraph},
     Frame,
 };
 
 pub fn render_filter_options_popup(app: &App, frame: &mut Frame) {
-    let area = centered_rect(70, 75, frame.area());
-    frame.render_widget(Clear, area);
-
-    let block = Block::default()
-        .title("Filter Options")
-        .borders(Borders::ALL)
-        .border_style(app.accent_styles().focused);
-
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let inner =
+        render_popup_with_block(frame, "Filter Options", 70, 75, app.accent_styles().focused);
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)

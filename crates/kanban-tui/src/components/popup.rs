@@ -1,6 +1,7 @@
-use crate::theme::{popup_bg, AccentStyles, TextStyles};
+use crate::theme::{popup_bg, TextStyles};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
+    style::Style,
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
 };
@@ -59,18 +60,9 @@ pub fn render_input_popup(
     input_text: &str,
     cursor_pos: usize,
     text_styles: TextStyles,
+    border_style: Style,
 ) {
-    let area = centered_rect(60, 30, frame.area());
-
-    frame.render_widget(Clear, area);
-
-    let block = Block::default()
-        .title(title)
-        .borders(Borders::ALL)
-        .style(popup_bg());
-
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let inner = render_popup_with_block(frame, title, 60, 30, border_style);
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -110,7 +102,7 @@ pub fn render_popup_with_block(
     title: &str,
     width_percent: u16,
     height_percent: u16,
-    accent: AccentStyles,
+    border_style: Style,
 ) -> Rect {
     let area = centered_rect(width_percent, height_percent, frame.area());
 
@@ -119,7 +111,7 @@ pub fn render_popup_with_block(
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)
-        .border_style(accent.focused)
+        .border_style(border_style)
         .style(popup_bg());
 
     let inner = block.inner(area);

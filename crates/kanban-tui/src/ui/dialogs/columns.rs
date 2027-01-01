@@ -17,7 +17,8 @@ pub(crate) fn render_create_column_popup(app: &App, frame: &mut Frame) {
     let block = Block::default()
         .title("Create New Column")
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .border_style(app.accent_styles().focused)
+        .style(popup_bg());
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -95,6 +96,7 @@ pub(crate) fn render_rename_column_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -111,6 +113,7 @@ pub(crate) fn render_delete_column_confirm_popup(_app: &App, frame: &mut Frame) 
         "Are you sure you want to delete this column?\nAll cards will be moved to the first column."
             .to_string(),
         _app.text_styles(),
+        _app.accent_styles().focused,
     );
 }
 
