@@ -256,26 +256,18 @@ impl SelectionDialog for CarryOverSprintDialog {
     }
 
     fn render(&self, app: &App, frame: &mut Frame) {
-        use crate::components::centered_rect;
+        use crate::components::render_popup_with_block;
         use ratatui::{
             layout::{Constraint, Direction, Layout},
             style::{Color, Style},
             text::{Line, Span},
-            widgets::{Block, Borders, Clear, Paragraph},
+            widgets::Paragraph,
         };
 
         let highlight_bg = app.highlight_bg();
-        let area = centered_rect(60, 50, frame.area());
-        frame.render_widget(Clear, area);
-
         let title = format!("Carry Over to Sprint ({} cards)", self.card_count);
-        let block = Block::default()
-            .title(title.as_str())
-            .borders(Borders::ALL)
-            .style(Style::default().bg(Color::Black));
-
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
+        let inner =
+            render_popup_with_block(frame, title.as_str(), 60, 50, app.accent_styles().focused);
 
         let chunks = Layout::default()
             .direction(Direction::Vertical)
@@ -349,24 +341,21 @@ impl SelectionDialog for SprintAssignDialog {
     }
 
     fn render(&self, app: &App, frame: &mut Frame) {
-        use crate::components::centered_rect;
+        use crate::components::render_popup_with_block;
         use ratatui::{
             layout::{Constraint, Direction, Layout},
             style::{Color, Style},
             text::{Line, Span},
-            widgets::{Block, Borders, Clear, Paragraph},
+            widgets::Paragraph,
         };
 
-        let area = centered_rect(60, 50, frame.area());
-        frame.render_widget(Clear, area);
-
-        let block = Block::default()
-            .title("Assign to Sprint")
-            .borders(Borders::ALL)
-            .style(Style::default().bg(Color::Black));
-
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
+        let inner = render_popup_with_block(
+            frame,
+            "Assign to Sprint",
+            60,
+            50,
+            app.accent_styles().focused,
+        );
 
         let chunks = Layout::default()
             .direction(Direction::Vertical)

@@ -46,7 +46,7 @@ pub fn render_selection_popup_with_lines<'a, I, F>(
     I::Item: 'a,
     F: Fn(usize, &I::Item, bool, bool) -> (String, Option<String>),
 {
-    let inner = render_popup_with_block(frame, title, width, height, accent);
+    let inner = render_popup_with_block(frame, title, width, height, accent.focused);
 
     let chunks = if label.is_some() {
         Layout::default()

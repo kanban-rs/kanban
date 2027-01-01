@@ -23,7 +23,7 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
                 "Select Boards to Export",
                 60,
                 60,
-                app.accent_styles(),
+                app.accent_styles().focused,
             );
 
             let chunks = Layout::default()
@@ -70,8 +70,13 @@ pub(crate) fn render_export_boards_popup(app: &App, frame: &mut Frame) {
             frame.render_widget(hint, chunks[1]);
         }
         ExportStep::ExportOptions => {
-            let inner =
-                render_popup_with_block(frame, "Export Options", 60, 30, app.accent_styles());
+            let inner = render_popup_with_block(
+                frame,
+                "Export Options",
+                60,
+                30,
+                app.accent_styles().focused,
+            );
 
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
@@ -149,7 +154,13 @@ pub(crate) fn render_delete_board_confirm_popup(app: &App, frame: &mut Frame) {
         ),
         _ => "This project is empty.\nArchive it?".to_string(),
     };
-    super::render_confirm_popup(frame, "Archive Project", body, app.text_styles());
+    super::render_confirm_popup(
+        frame,
+        "Archive Project",
+        body,
+        app.text_styles(),
+        app.accent_styles().focused,
+    );
 }
 
 pub(crate) fn render_delete_permanent_board_confirm_popup(app: &App, frame: &mut Frame) {
@@ -162,7 +173,13 @@ pub(crate) fn render_delete_permanent_board_confirm_popup(app: &App, frame: &mut
         ),
         _ => "This project is empty.\nPermanently delete it?".to_string(),
     };
-    super::render_confirm_popup(frame, "Permanently Delete Project", body, app.text_styles());
+    super::render_confirm_popup(
+        frame,
+        "Permanently Delete Project",
+        body,
+        app.text_styles(),
+        app.accent_styles().focused,
+    );
 }
 
 pub(crate) fn render_create_board_popup(app: &App, frame: &mut Frame) {
@@ -173,6 +190,7 @@ pub(crate) fn render_create_board_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -184,6 +202,7 @@ pub(crate) fn render_rename_board_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -195,6 +214,7 @@ pub(crate) fn render_export_board_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -206,11 +226,18 @@ pub(crate) fn render_export_all_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
 pub(crate) fn render_import_board_popup(app: &App, frame: &mut Frame) {
-    let inner = render_popup_with_block(frame, "Import Projects", 60, 50, app.accent_styles());
+    let inner = render_popup_with_block(
+        frame,
+        "Import Projects",
+        60,
+        50,
+        app.accent_styles().focused,
+    );
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -247,6 +274,7 @@ pub(crate) fn render_set_branch_prefix_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -267,6 +295,7 @@ pub(crate) fn render_choose_storage_file_popup(app: &App, frame: &mut Frame) {
     let block = Block::default()
         .title("No board file configured")
         .borders(Borders::ALL)
+        .border_style(app.accent_styles().focused)
         .style(popup_bg());
 
     let inner = block.inner(area);

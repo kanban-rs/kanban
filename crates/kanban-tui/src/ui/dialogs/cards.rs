@@ -19,6 +19,7 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
             app.input.as_str(),
             app.input.cursor_byte_offset(),
             app.text_styles(),
+            app.accent_styles().focused,
         );
         return;
     };
@@ -37,7 +38,8 @@ pub(crate) fn render_create_card_popup(app: &App, frame: &mut Frame) {
     let block = Block::default()
         .title("Create New Task")
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .border_style(app.accent_styles().focused)
+        .style(crate::theme::popup_bg());
 
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -154,6 +156,7 @@ pub(crate) fn render_set_card_points_popup(app: &App, frame: &mut Frame) {
         app.input.as_str(),
         app.input.cursor_byte_offset(),
         app.text_styles(),
+        app.accent_styles().focused,
     );
 }
 
@@ -190,19 +193,16 @@ pub(crate) fn render_assign_sprint_popup(app: &App, frame: &mut Frame) {
 }
 
 pub(crate) fn render_assign_multiple_cards_popup(app: &App, frame: &mut Frame) {
-    let area = centered_rect(60, 50, frame.area());
-    frame.render_widget(Clear, area);
-
-    let block = Block::default()
-        .title(format!(
+    let inner = render_popup_with_block(
+        frame,
+        &format!(
             "Assign {} Cards to Sprint",
             app.multi_select.selected_cards.len()
-        ))
-        .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
-
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+        ),
+        60,
+        50,
+        app.accent_styles().focused,
+    );
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)

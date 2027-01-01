@@ -12,7 +12,7 @@ use crate::components::*;
 use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Style},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::Paragraph,
     Frame,
 };
 
@@ -24,15 +24,9 @@ pub(crate) fn render_confirm_popup(
     title: &str,
     body: String,
     text_styles: crate::theme::TextStyles,
+    border_style: Style,
 ) {
-    let area = centered_rect(60, 40, frame.area());
-    frame.render_widget(Clear, area);
-    let block = Block::default()
-        .title(title.to_string())
-        .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let inner = render_popup_with_block(frame, title, 60, 40, border_style);
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .margin(2)

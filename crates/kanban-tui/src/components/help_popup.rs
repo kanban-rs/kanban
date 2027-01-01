@@ -1,11 +1,10 @@
 use crate::app::App;
-use crate::components::centered_rect;
-use crate::components::ListItemConfig;
+use crate::components::{centered_rect, render_popup_with_block, ListItemConfig};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::{Block, Borders, Paragraph},
     Frame,
 };
 
@@ -28,16 +27,13 @@ pub fn help_popup_viewport_height(frame_area: Rect) -> usize {
 pub fn render_help_popup(app: &App, frame: &mut Frame) {
     use crate::keybindings::KeybindingRegistry;
 
-    let area = centered_rect(80, 80, frame.area());
-    frame.render_widget(Clear, area);
-
-    let block = Block::default()
-        .title("Help - Keybindings for Current Context")
-        .borders(Borders::ALL)
-        .border_style(app.accent_styles().focused);
-
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let inner = render_popup_with_block(
+        frame,
+        "Help - Keybindings for Current Context",
+        80,
+        80,
+        app.accent_styles().focused,
+    );
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
