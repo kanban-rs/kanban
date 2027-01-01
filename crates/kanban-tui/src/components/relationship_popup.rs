@@ -108,10 +108,11 @@ fn render_relationship_card_list(app: &mut App, frame: &mut Frame, area: ratatui
     let selected_idx = popup_list.get_selected_index();
 
     let mut lines = vec![];
-    lines.extend(crate::scroll_indicators::render_above_indicator(
+    lines.extend(crate::scroll_indicators::render_above_indicator_styled(
         page_info.show_above_indicator,
         page_info.items_above,
         "card",
+        Style::default().fg(Color::Gray),
     ));
 
     for idx in &page_info.visible_indices {
@@ -140,10 +141,11 @@ fn render_relationship_card_list(app: &mut App, frame: &mut Frame, area: ratatui
         )));
     }
 
-    lines.extend(crate::scroll_indicators::render_below_indicator(
+    lines.extend(crate::scroll_indicators::render_below_indicator_styled(
         page_info.show_below_indicator,
         page_info.items_below,
         "card",
+        Style::default().fg(Color::Gray),
     ));
 
     if lines.is_empty() {
@@ -182,7 +184,6 @@ fn render_relationship_instructions(app: &App, frame: &mut Frame, area: ratatui:
     } else {
         "j/k: navigate | Space: toggle | /: search | Esc: close"
     };
-    let instructions =
-        Paragraph::new(instructions_text).style(Style::default().fg(Color::DarkGray));
+    let instructions = Paragraph::new(instructions_text).style(Style::default().fg(Color::Gray));
     frame.render_widget(instructions, area);
 }
