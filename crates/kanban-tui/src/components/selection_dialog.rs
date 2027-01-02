@@ -1,6 +1,6 @@
 use crate::app::App;
 use crate::ui::{load_state_body, render_unavailable_panel};
-use kanban_domain::{LoadState, SprintStatus};
+use kanban_domain::{CardPriority, LoadState, SprintStatus};
 use kanban_view::selection_dialog::{
     popup_index_of_board_sort_field, popup_index_of_sort_field, BOARD_SORT_FIELD_POPUP_ORDER,
     SORT_FIELD_POPUP_ORDER,
@@ -18,15 +18,9 @@ pub trait SelectionDialog {
 fn render_priority_selection(app: &App, frame: &mut Frame, title: &str, width: u16) {
     use crate::components::{render_popup_with_block, render_selection_list, PopupListConfig};
     use crate::theme::*;
-    use kanban_domain::CardPriority;
     use ratatui::text::Line;
 
-    let priorities = [
-        CardPriority::Low,
-        CardPriority::Medium,
-        CardPriority::High,
-        CardPriority::Critical,
-    ];
+    let priorities = CardPriority::ALL;
 
     let inner = render_popup_with_block(frame, title, width, 40, app.accent_styles().focused);
     render_selection_list(
@@ -63,7 +57,7 @@ impl SelectionDialog for PriorityDialog {
     }
 
     fn options_count(&self, _app: &App) -> usize {
-        4 // Low, Medium, High, Critical
+        CardPriority::ALL.len()
     }
 
     fn render(&self, app: &App, frame: &mut Frame) {
@@ -85,7 +79,7 @@ impl SelectionDialog for BulkPriorityDialog {
     }
 
     fn options_count(&self, _app: &App) -> usize {
-        4 // Low, Medium, High, Critical
+        CardPriority::ALL.len()
     }
 
     fn render(&self, app: &App, frame: &mut Frame) {

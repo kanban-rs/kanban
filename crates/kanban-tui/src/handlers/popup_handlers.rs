@@ -4,7 +4,7 @@ use crossterm::event::KeyCode;
 use kanban_domain::commands::{ColumnCommand, Command, UpdateColumn};
 use kanban_domain::{ColumnUpdate, LoadState, MutationOperations, SortOrder};
 
-const PRIORITY_COUNT: usize = 4;
+const PRIORITY_COUNT: usize = kanban_domain::CardPriority::ALL.len();
 const DEFAULT_STATUS_COUNT: usize = 5;
 
 impl App {
@@ -55,13 +55,10 @@ impl App {
                         if let Some(card) = self.model.card_by_id_state(active_id).loaded().copied()
                         {
                             use kanban_domain::{CardPriority, CardUpdate};
-                            let priority = match priority_idx {
-                                0 => CardPriority::Low,
-                                1 => CardPriority::Medium,
-                                2 => CardPriority::High,
-                                3 => CardPriority::Critical,
-                                _ => CardPriority::Medium,
-                            };
+                            let priority = CardPriority::ALL
+                                .get(priority_idx)
+                                .copied()
+                                .unwrap_or(CardPriority::Medium);
                             let card_id = card.id;
                             let cmd = kanban_domain::commands::Command::Card(
                                 kanban_domain::commands::CardCommand::Update(
@@ -175,13 +172,10 @@ impl App {
             KeyCode::Enter => {
                 if let Some(priority_idx) = self.dialog_input.priority_selection.get() {
                     use kanban_domain::{CardPriority, CardUpdate};
-                    let priority = match priority_idx {
-                        0 => CardPriority::Low,
-                        1 => CardPriority::Medium,
-                        2 => CardPriority::High,
-                        3 => CardPriority::Critical,
-                        _ => CardPriority::Medium,
-                    };
+                    let priority = CardPriority::ALL
+                        .get(priority_idx)
+                        .copied()
+                        .unwrap_or(CardPriority::Medium);
 
                     let card_ids: Vec<uuid::Uuid> =
                         self.multi_select.selected_cards.iter().copied().collect();
