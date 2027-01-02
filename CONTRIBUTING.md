@@ -62,7 +62,7 @@ cargo fmt --all
   - In-place mutation of existing string: `&mut String`
   - Avoid `impl AsRef<str>` -- signature clutter without ergonomic gain
 - Use `impl Trait` for return types when appropriate
-- Keep functions focused and under 50 lines when possible
+- Keep functions focused; split a function when the split improves clarity or testability, not merely because it crosses a line count
 
 ### Project-Specific Guidelines
 
@@ -540,7 +540,7 @@ bash scripts/validate-release.sh
 - [ ] Run `bash scripts/check-factory-compile-lock.sh` if you touched a `*_factory.rs`, DTO `conversions.rs`, or `response.rs`
 - [ ] Create changeset with `./scripts/create-changeset.sh`
 - [ ] Update README.md if adding user-facing features
-- [ ] Update CLAUDE.md if changing architecture/conventions
+- [ ] Update AGENTS.md if changing architecture/conventions
 
 ### PR Title
 
