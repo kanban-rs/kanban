@@ -37,6 +37,18 @@ fn test_indicator_text_keeps_the_two_space_terminal_indent() {
 }
 
 #[test]
+fn test_indicator_text_pluralizes_nouns_ending_in_y() {
+    assert_eq!(
+        indicator_text(&ScrollIndicator::above(2), "priority"),
+        "  2 priorities above"
+    );
+    assert_eq!(
+        indicator_text(&ScrollIndicator::below(1), "priority"),
+        "  1 priority below"
+    );
+}
+
+#[test]
 fn test_render_above_indicator_hidden_returns_none() {
     assert!(render_above_indicator(false, 4, "Task").is_none());
 }

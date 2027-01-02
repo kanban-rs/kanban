@@ -22,6 +22,10 @@ pub enum CardPriority {
     Critical,
 }
 
+impl CardPriority {
+    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Critical];
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CardStatus {
     Todo,
@@ -392,6 +396,19 @@ impl GraphNode for Card {
 mod tests {
     use super::*;
     use crate::board::Board;
+
+    #[test]
+    fn test_card_priority_all_is_in_severity_order() {
+        assert_eq!(
+            CardPriority::ALL,
+            [
+                CardPriority::Low,
+                CardPriority::Medium,
+                CardPriority::High,
+                CardPriority::Critical,
+            ]
+        );
+    }
 
     #[test]
     fn test_card_new_accepts_str_title_without_to_string() {

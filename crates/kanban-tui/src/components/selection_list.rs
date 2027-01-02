@@ -1,11 +1,33 @@
-use crate::components::{centered_rect, render_popup_with_block, styled_list_item, ListItemConfig};
+use crate::components::{
+    centered_rect,
+    popup_list::{render_popup_list, PopupListConfig},
+    render_popup_with_block, styled_list_item, ListItemConfig,
+};
 use crate::theme::*;
+use kanban_core::SelectionState;
+use kanban_view::ListComponent;
 use ratatui::{
-    layout::{Constraint, Direction, Layout},
+    layout::{Constraint, Direction, Layout, Rect},
     style::Color,
+    text::Line,
     widgets::{List, ListItem, Paragraph},
     Frame,
 };
+
+/// Renders `selection` through the popup-list component (scroll indicators and
+/// selection tracking) into `area`; callers keep their own popup chrome.
+pub fn render_selection_list(
+    frame: &mut Frame,
+    area: Rect,
+    selection: &SelectionState,
+    item_count: usize,
+    config: PopupListConfig,
+    render_row: impl Fn(usize, bool) -> Option<Line<'static>>,
+) {
+    let mut list = ListComponent::new(false);
+    list.selection.set(selection.get());
+    render_popup_list(frame, area, &mut list, item_count, config, render_row);
+}
 
 pub fn render_selection_popup_with_list_items(
     frame: &mut Frame,

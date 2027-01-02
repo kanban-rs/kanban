@@ -6,12 +6,23 @@ use ratatui::text::{Line, Span};
 /// e.g. `"  2 Tasks above"`. The two leading spaces align the message with the
 /// indented list items above and below it.
 pub fn indicator_text(indicator: &ScrollIndicator, label: &str) -> String {
-    let plural = if indicator.is_plural() { "s" } else { "" };
+    let noun = if indicator.is_plural() {
+        pluralize(label)
+    } else {
+        label.to_string()
+    };
     let direction = match indicator.direction {
         ScrollDirection::Above => "above",
         ScrollDirection::Below => "below",
     };
-    format!("  {} {}{} {}", indicator.count, label, plural, direction)
+    format!("  {} {} {}", indicator.count, noun, direction)
+}
+
+fn pluralize(noun: &str) -> String {
+    match noun.strip_suffix('y') {
+        Some(stem) => format!("{stem}ies"),
+        None => format!("{noun}s"),
+    }
 }
 
 fn render_indicator<'a>(

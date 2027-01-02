@@ -1,6 +1,6 @@
 use crate::app::App;
 use crate::ui::{load_state_body, render_unavailable_panel};
-use kanban_domain::{LoadState, SprintStatus};
+use kanban_domain::{CardPriority, LoadState, SprintStatus};
 use kanban_view::selection_dialog::{
     popup_index_of_board_sort_field, popup_index_of_sort_field, BOARD_SORT_FIELD_POPUP_ORDER,
     SORT_FIELD_POPUP_ORDER,
@@ -15,6 +15,36 @@ pub trait SelectionDialog {
     fn render(&self, app: &App, frame: &mut Frame);
 }
 
+fn render_priority_selection(app: &App, frame: &mut Frame, title: &str, width: u16) {
+    use crate::components::{render_popup_with_block, render_selection_list, PopupListConfig};
+    use crate::theme::*;
+    use ratatui::text::Line;
+
+    let priorities = CardPriority::ALL;
+
+    let inner = render_popup_with_block(frame, title, width, 40, app.accent_styles().focused);
+    render_selection_list(
+        frame,
+        inner,
+        &app.dialog_input.priority_selection,
+        priorities.len(),
+        PopupListConfig {
+            noun: "priority",
+            hint: None,
+            empty_message: None,
+        },
+        |idx, is_selected| {
+            let priority = priorities.get(idx)?;
+            let style = if is_selected {
+                bold_highlight()
+            } else {
+                app.text_styles().normal
+            };
+            Some(Line::from(format!("{:?}", priority)).style(style))
+        },
+    );
+}
+
 pub struct PriorityDialog;
 
 impl SelectionDialog for PriorityDialog {
@@ -27,45 +57,11 @@ impl SelectionDialog for PriorityDialog {
     }
 
     fn options_count(&self, _app: &App) -> usize {
-        4 // Low, Medium, High, Critical
+        CardPriority::ALL.len()
     }
 
     fn render(&self, app: &App, frame: &mut Frame) {
-        use crate::components::render_selection_popup_with_list_items;
-        use crate::theme::*;
-        use kanban_domain::CardPriority;
-        use ratatui::widgets::ListItem;
-
-        let priorities = [
-            CardPriority::Low,
-            CardPriority::Medium,
-            CardPriority::High,
-            CardPriority::Critical,
-        ];
-
-        let selected = app.dialog_input.priority_selection.get();
-
-        let items: Vec<ListItem> = priorities
-            .iter()
-            .enumerate()
-            .map(|(idx, priority)| {
-                let style = if Some(idx) == selected {
-                    bold_highlight()
-                } else {
-                    app.text_styles().normal
-                };
-                ListItem::new(format!("{:?}", priority)).style(style)
-            })
-            .collect();
-
-        render_selection_popup_with_list_items(
-            frame,
-            "Set Priority",
-            items,
-            30,
-            40,
-            app.accent_styles(),
-        );
+        render_priority_selection(app, frame, "Set Priority", 30);
     }
 }
 
@@ -83,39 +79,12 @@ impl SelectionDialog for BulkPriorityDialog {
     }
 
     fn options_count(&self, _app: &App) -> usize {
-        4 // Low, Medium, High, Critical
+        CardPriority::ALL.len()
     }
 
     fn render(&self, app: &App, frame: &mut Frame) {
-        use crate::components::render_selection_popup_with_list_items;
-        use crate::theme::*;
-        use kanban_domain::CardPriority;
-        use ratatui::widgets::ListItem;
-
-        let priorities = [
-            CardPriority::Low,
-            CardPriority::Medium,
-            CardPriority::High,
-            CardPriority::Critical,
-        ];
-
-        let selected = app.dialog_input.priority_selection.get();
-
-        let items: Vec<ListItem> = priorities
-            .iter()
-            .enumerate()
-            .map(|(idx, priority)| {
-                let style = if Some(idx) == selected {
-                    bold_highlight()
-                } else {
-                    app.text_styles().normal
-                };
-                ListItem::new(format!("{:?}", priority)).style(style)
-            })
-            .collect();
-
         let title = format!("Set Priority ({} cards)", self.count);
-        render_selection_popup_with_list_items(frame, &title, items, 35, 40, app.accent_styles());
+        render_priority_selection(app, frame, &title, 35);
     }
 }
 
