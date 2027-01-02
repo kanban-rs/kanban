@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 **See also:**
 - [CONTRIBUTING.md](CONTRIBUTING.md) - Development workflow, code style, testing, and PR guidelines
@@ -223,7 +223,7 @@ cargo tarpaulin        # Code coverage
 - Prefer `&str` over `String` for function parameters
 - Use `Result<T, E>` for recoverable errors, `panic!` only for unrecoverable
 - Leverage type system for compile-time guarantees
-- Keep functions small and focused (< 50 lines)
+- Keep functions focused; split a function when the split improves clarity or testability, not merely because it crosses a line count
 
 ### Error Handling
 - All public APIs return `KanbanResult<T>`
