@@ -907,3 +907,87 @@ fn candidate_index_by_title(app: &App, title: &str) -> usize {
         })
         .unwrap_or_else(|| panic!("candidate card {title:?} missing from popup list"))
 }
+
+#[test]
+fn test_manage_parents_popup_highlights_the_selected_row_and_shows_the_full_hint_line() {
+    use crossterm::event::KeyCode;
+    use kanban_domain::{CreateCardOptions, KanbanOperations};
+    use kanban_tui::app::mode::{AppMode, DialogMode};
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    let mut app = App::test_default();
+
+    let board = app.ctx.create_board("Board".into(), None).unwrap();
+    let column = app
+        .ctx
+        .create_column(board.id, "TODO".into(), None)
+        .unwrap();
+    let active = app
+        .ctx
+        .create_card(
+            board.id,
+            column.id,
+            "Active".into(),
+            CreateCardOptions::default(),
+        )
+        .unwrap();
+
+    let mut candidate_ids = Vec::new();
+    for i in 0..30 {
+        let card = app
+            .ctx
+            .create_card(
+                board.id,
+                column.id,
+                format!("Card-{i:02}"),
+                CreateCardOptions::default(),
+            )
+            .unwrap();
+        candidate_ids.push(card.id);
+    }
+
+    refresh_snapshot(&mut app);
+    app.selection.active_card_id = Some(active.id);
+
+    app.push_mode(AppMode::Dialog(DialogMode::ManageParents));
+    app.relationship.card_ids = candidate_ids;
+
+    for _ in 0..25 {
+        app.handle_manage_parents_popup(KeyCode::Char('j'));
+    }
+
+    let backend = TestBackend::new(120, 40);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|frame| {
+            kanban_tui::components::render_manage_parents_popup(&mut app, frame);
+        })
+        .unwrap();
+    let buffer = terminal.backend().buffer().clone();
+
+    let mut text = String::new();
+    for y in 0..buffer.area.height {
+        for x in 0..buffer.area.width {
+            text.push_str(buffer.cell((x, y)).map(|c| c.symbol()).unwrap_or(" "));
+        }
+        text.push('\n');
+    }
+
+    assert_eq!(
+        app.relationship.popup_list.get_selected_index(),
+        Some(25),
+        "25 navigate-down presses from the start must leave index 25 selected; output was:\n{text}"
+    );
+
+    assert!(
+        text.contains("j/k: navigate | Space: toggle | /: search | Esc: close"),
+        "the full hint line must render verbatim; output was:\n{text}"
+    );
+
+    assert_eq!(
+        first_cell_style_for(&buffer, "Card-25").bg,
+        Some(app.highlight_bg()),
+        "the selected row must carry the highlight background; output was:\n{text}"
+    );
+}
